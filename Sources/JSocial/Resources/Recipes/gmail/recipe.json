@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "gmail",
+  "displayName": "Gmail",
+  "groupId": "google",
+  "startURL": "https://mail.google.com/mail/",
+  "userAgent": "safari",
+  "preferredContentMode": "desktop",
+  "prepareMediaCapture": false,
+  "hideWebAuthn": true,
+  "rejectHostSuffixes": ["workspace.google.com"],
+  "openExternalLinks": true,
+  "allowedHostSuffixes": ["accounts.google.com", "myaccount.google.com"],
+  "iconSymbol": "envelope.fill",
+  "monogram": "GM",
+  "iconSlug": "gmail",
+  "profilePicture": true,
+  "minProfilePictureBytes": 8000,
+  "unreadCheckUsesStartURL": true,
+  "unread": {
+    "selectors": []
+  },
+  "defaults": {
+    "keepAlive": "scheduledCheck",
+    "checkIntervalSeconds": 600,
+    "idleCoolSeconds": 1800
+  }
+}

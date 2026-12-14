@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 1,
+  "id": "custom",
+  "displayName": "Custom",
+  "groupId": "custom",
+  "startURL": "https://example.com/",
+  "userAgent": "chrome",
+  "preferredContentMode": "mobile",
+  "prepareMediaCapture": false,
+  "hideWebAuthn": true,
+  "rejectHostSuffixes": [],
+  "openExternalLinks": true,
+  "allowedHostSuffixes": [],
+  "iconSymbol": "globe",
+  "monogram": "CU",
+  "unreadCheckUsesStartURL": true,
+  "unread": {
+    "titleRegex": null,
+    "selectors": []
+  },
+  "defaults": {
+    "keepAlive": "smartWarm",
+    "checkIntervalSeconds": 300,
+    "idleCoolSeconds": 1800
+  }
+}

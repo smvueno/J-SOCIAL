@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "whatsApp",
+  "displayName": "WhatsApp",
+  "groupId": "messages",
+  "startURL": "https://web.whatsapp.com/",
+  "userAgent": "chrome",
+  "preferredContentMode": "desktop",
+  "prepareMediaCapture": true,
+  "hideWebAuthn": true,
+  "rejectHostSuffixes": [],
+  "openExternalLinks": true,
+  "allowedHostSuffixes": [],
+  "iconSymbol": "message.fill",
+  "monogram": "WA",
+  "iconSlug": "whatsapp",
+  "profilePicture": true,
+  "unreadCheckUsesStartURL": true,
+  "leaveOpenConversation": {
+    "mode": "visibility"
+  },
+  "unread": {
+    "titleRegex": "^\\((\\d+)\\)",
+    "selectors": [
+      "span[aria-label*='unread message']",
+      "[data-testid='icon-unread-count']"
+    ]
+  },
+  "defaults": {
+    "keepAlive": "smartWarm",
+    "checkIntervalSeconds": 300,
+    "idleCoolSeconds": 1800
+  }
+}

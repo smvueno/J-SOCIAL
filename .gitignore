@@ -1,0 +1,34 @@
+# SwiftPM
+/.build/
+/Packages/
+/*.xcodeproj
+.swiftpm/
+xcuserdata/
+DerivedData/
+
+# Local app bundles and build output
+/build/
+*.app
+
+# macOS
+.DS_Store
+*.swp
+*~
+
+# Local app state / secrets
+.env
+.env.*
+*.log
+**/Application Support/
+Accounts.json
+preferences.json
+
+# Archives / credentials
+*.pem
+*.p12
+*.key
+credentials.json
+.netrc
+
+# Local list of personal patterns checked before a public release
+.release-denylist

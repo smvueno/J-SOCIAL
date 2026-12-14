@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" aria-labelledby="title desc" height="1024" role="img" viewBox="0 0 1024 1024" width="1024">
+  <title id="title">J-Social app icon</title>
+  <desc id="desc">A reflective chat bubble with a colorful flowing social ribbon on a transparent canvas.</desc>
+  <defs>
+    <radialGradient cx="360" cy="250" gradientUnits="userSpaceOnUse" id="bubble" r="650">
+      <stop stop-color="#4C484B"/>
+      <stop offset="0.42" stop-color="#29272A"/>
+      <stop offset="1" stop-color="#171618"/>
+    </radialGradient>
+    <linearGradient gradientUnits="userSpaceOnUse" id="ribbon" x1="510" x2="514" y1="194" y2="875">
+      <stop stop-color="#F735B2"/>
+      <stop offset="0.30" stop-color="#FF6551"/>
+      <stop offset="0.56" stop-color="#FF9E24"/>
+      <stop offset="0.78" stop-color="#E9E934"/>
+      <stop offset="1" stop-color="#87E734"/>
+    </linearGradient>
+    <filter height="180%" id="bubbleShadow" width="160%" x="-30%" y="-30%">
+      <feDropShadow dx="0" dy="30" flood-color="#000" flood-opacity=".52" stdDeviation="25"/>
+    </filter>
+    <filter height="150%" id="ribbonShadow" width="180%" x="-40%" y="-20%">
+      <feDropShadow dx="0" dy="15" flood-color="#000" flood-opacity=".40" stdDeviation="13"/>
+    </filter>
+  </defs>
+
+  <g transform="translate(-128 -128) scale(1.25)">
+    <rect x="205" y="205" width="614" height="614" rx="168" ry="168" fill="url(#bubble)" filter="url(#bubbleShadow)"/>
+    <!-- Mild Y-squash + lift: top peeks above square; bottom stays inside with margin -->
+    <g transform="translate(0 -6) scale(1 0.92)">
+      <path d="M596 207C489 225 423 272 423 321c0 47 29 86 73 137 41 48 67 87 67 129 0 60-43 107-126 153-39 22-45 73-16 103 24 25 61 30 89 11 102-71 156-161 156-266 0-80-37-142-80-196-35-45-55-77-55-107 0-32 23-58 65-78Z" fill="url(#ribbon)" filter="url(#ribbonShadow)"/>
+    </g>
+  </g>
+</svg>

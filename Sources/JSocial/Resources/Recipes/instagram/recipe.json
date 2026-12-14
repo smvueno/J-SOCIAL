@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "instagram",
+  "displayName": "Instagram",
+  "groupId": "instagram",
+  "startURL": "https://www.instagram.com/direct/inbox/",
+  "userAgent": "safari",
+  "preferredContentMode": "mobile",
+  "prepareMediaCapture": false,
+  "hideWebAuthn": true,
+  "rejectHostSuffixes": [],
+  "openExternalLinks": true,
+  "allowedHostSuffixes": [],
+  "iconSymbol": "camera.fill",
+  "monogram": "IG",
+  "iconSlug": "instagram",
+  "profilePicture": true,
+  "unreadCheckUsesStartURL": true,
+  "leaveOpenConversation": {
+    "mode": "stay"
+  },
+  "unread": {
+    "titleRegex": "^\\((\\d+)\\)",
+    "selectors": []
+  },
+  "defaults": {
+    "keepAlive": "smartWarm",
+    "checkIntervalSeconds": 300,
+    "idleCoolSeconds": 1800
+  }
+}

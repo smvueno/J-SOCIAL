@@ -1,0 +1,83 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test:
+    name: build + test (macOS 15)
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Cache SwiftPM artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-
+
+      - name: check.sh (resolve + build + test)
+        run: ./scripts/check.sh
+
+  # Downloadable Mac app for testers. Ad-hoc sign is OK: first open may need
+  # System Settings → Privacy & Security → Open Anyway (no Apple notarization yet).
+  bundle:
+    name: bundle .app (macOS 15)
+    runs-on: macos-15
+    needs: build-test
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode.app/Contents/Developer
+      JSOCIAL_ADHOC_SIGN: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore SwiftPM cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            .build
+            ~/Library/Caches/org.swift.swiftpm
+            ~/Library/org.swift.swiftpm
+          key: ${{ runner.os }}-spm-${{ hashFiles('Package.resolved') }}
+          restore-keys: |
+            ${{ runner.os }}-spm-
+
+      - name: bundle-macos.sh
+        run: ./scripts/bundle-macos.sh
+
+      - name: Verify codesign
+        run: |
+          codesign --verify --verbose=2 build/J-SOCIAL.app
+          ./scripts/verify-dev-signing.sh
+
+      - name: Zip for download
+        run: ditto -c -k --sequesterRsrc --keepParent build/J-SOCIAL.app build/J-SOCIAL-mac.zip
+
+      - name: Upload J-SOCIAL-mac.zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: J-SOCIAL-mac
+          path: build/J-SOCIAL-mac.zip
+          if-no-files-found: error
+          retention-days: 14

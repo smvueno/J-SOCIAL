@@ -1,0 +1,66 @@
+# J-SOCIAL
+
+All your Gmail, Instagram and WhatsApp accounts in one small native Mac app. Each account stays logged in on its own, with unread badges and notifications, and no browser tabs to juggle.
+
+Free. About 4 MB. No Electron, no tracking, no server: everything stays on your Mac.
+
+![J-SOCIAL main window with six accounts in the dock](docs/screenshots/main.jpg)
+
+## Download
+
+1. Get **J-SOCIAL-mac.zip** from the [latest release](https://github.com/smvueno/J-SOCIAL/releases/latest).
+2. Unzip it and drag **J-SOCIAL** into Applications.
+3. Open it. The first time, macOS blocks it because the app is not signed with a paid Apple certificate. Go to **System Settings → Privacy & Security** and click **Open Anyway**. You only do this once.
+
+Needs macOS 15.6 or newer on an Apple-silicon Mac.
+
+## What it does
+
+- **Many accounts, one window.** Several Gmail, Instagram and WhatsApp logins side by side, each in its own private profile. Any other website works as a Custom account.
+- **Unread at a glance.** A badge per account, a total on the Dock icon, and a notification with sound when something new arrives.
+- **Light on your Mac.** It uses the web engine already built into macOS. You choose per account whether it stays loaded, sleeps when idle, or only checks every few minutes.
+- **Reads without marking as read.** Background accounts are checked without opening your chats.
+- **Private by design.** Your logins stay in the system's own web storage. The app saves no passwords, cookies or message text, and you always log in yourself.
+- **Yours to change.** Each service is a small folder of settings and scripts, so you can adjust one or add your own without rebuilding the app.
+
+| Add an account | Settings |
+|---|---|
+| ![Add Account sheet](docs/screenshots/add-account.jpg) | ![Settings window](docs/screenshots/settings.jpg) |
+
+## Build it yourself
+
+You need a Mac with Xcode's command line tools (Swift 6). No other dependencies.
+
+```bash
+git clone https://github.com/smvueno/J-SOCIAL.git
+cd J-SOCIAL
+./scripts/run.sh
+```
+
+`./scripts/check.sh` builds and runs the tests.
+
+Want to change it with an AI coding assistant? Point it at [AGENTS.md](AGENTS.md). It explains where everything lives and the rules to follow. To add or adjust a service, see [docs/recipes.md](docs/recipes.md).
+
+More detail: [how it works](docs/architecture.md) · [known limits](docs/known-limitations.md)
+
+## Licence
+
+Free to use, change and share. Not free to sell. In plain words:
+
+| You want to | Allowed? |
+|---|---|
+| Use J-SOCIAL at home or at work | Yes |
+| Install it on all computers in your own company | Yes |
+| Change it and share your version for free, keeping the credit to Jens Madsen | Yes |
+| Sell J-SOCIAL or a renamed copy | No |
+| Charge people to install, set up, host or support it for them | No |
+
+The legal text is in [LICENSE](LICENSE) (MIT with the Commons Clause).
+
+**Want to sell it or build a paid service on it?** Good deals are welcome. [Open an issue](https://github.com/smvueno/J-SOCIAL/issues/new) titled "Commercial licence" and Jens Madsen will get in touch.
+
+## Contributing
+
+Bug reports and pull requests are welcome. By contributing you agree that your contribution is licensed under the same terms as the project, and that Jens Madsen may also license it under other terms.
+
+J-SOCIAL is not affiliated with Google, Meta, Instagram or WhatsApp.
