@@ -4,6 +4,8 @@ All your Gmail, Instagram and WhatsApp accounts in one small native Mac app. Eac
 
 Free. About 4 MB. No Electron, no tracking, no server: everything stays on your Mac.
 
+<p align="center"><a href="https://ko-fi.com/G7Z52CBZU3"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>
+
 <p align="center"><img src="docs/screenshots/demo.gif" width="720" alt="J-SOCIAL switching between a mail inbox, an Instagram inbox and a WhatsApp chat with one click each"></p>
 
 <p align="center"><sub>Demo data: the clients and messages are made up.</sub></p>
@@ -59,7 +61,17 @@ Free to use, change and share. Not free to sell. In plain words:
 
 The legal text is in [LICENSE](LICENSE) (MIT with the Commons Clause).
 
-**Want to sell it or build a paid service on it?** Good deals are welcome. [Open an issue](https://github.com/smvueno/J-SOCIAL/issues/new) titled "Commercial licence" and Jens Madsen will get in touch.
+## Support the project
+
+J-SOCIAL is free and made by one person, Jens Madsen. If it saves you time, a coffee keeps it going:
+
+<p align="center"><a href="https://ko-fi.com/G7Z52CBZU3"><img height="40" src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Buy me a coffee at ko-fi.com"></a></p>
+
+## Commercial licence
+
+Want to sell J-SOCIAL, bundle it with your product, or offer paid installation, hosting or support? You can, with a commercial licence from Jens Madsen. Good deals are welcome.
+
+[Open an issue](https://github.com/smvueno/J-SOCIAL/issues/new) titled "Commercial licence" with what you have in mind, and Jens will get in touch.
 
 ## Contributing
 
