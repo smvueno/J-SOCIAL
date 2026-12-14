@@ -6,7 +6,7 @@ Free. About 4 MB. No Electron, no tracking, no server: everything stays on your 
 
 **Website:** https://smvueno.github.io/J-SOCIAL/
 
-<p align="center"><a href="https://ko-fi.com/G7Z52CBZU3"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>
+<p align="center"><a href="https://ko-fi.com/jensmadsen"><img src="https://ko-fi.com/img/githubbutton_sm.svg" alt="Support me on Ko-fi"></a></p>
 
 <p align="center"><img src="docs/screenshots/demo.gif" width="720" alt="J-SOCIAL switching between a mail inbox, an Instagram inbox and a WhatsApp chat with one click each"></p>
 
@@ -73,7 +73,7 @@ It costs nothing, but it isn't free to make. If it saves you ten minutes a day, 
 
 <br clear="left">
 
-<p align="center"><a href="https://ko-fi.com/G7Z52CBZU3"><img height="40" src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Buy me a coffee at ko-fi.com"></a></p>
+<p align="center"><a href="https://ko-fi.com/jensmadsen"><img height="40" src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Buy me a coffee at ko-fi.com"></a></p>
 
 ## Commercial licence
 

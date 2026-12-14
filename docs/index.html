@@ -30,7 +30,17 @@
   "downloadUrl": "https://github.com/smvueno/J-SOCIAL/releases/latest/download/J-SOCIAL-mac.zip",
   "screenshot": "https://smvueno.github.io/J-SOCIAL/screenshots/social.jpg",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "author": { "@type": "Person", "name": "Jens Madsen", "url": "https://github.com/smvueno" }
+  "author": { "@type": "Person", "name": "Jens Madsen", "url": "https://smvueno.github.io/", "sameAs": ["https://ko-fi.com/jensmadsen", "https://github.com/smvueno"] }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Person",
+  "name": "Jens Madsen",
+  "url": "https://smvueno.github.io/",
+  "image": "https://smvueno.github.io/J-SOCIAL/screenshots/jens.png",
+  "sameAs": ["https://ko-fi.com/jensmadsen", "https://github.com/smvueno"]
 }
 </script>
 <script type="application/ld+json">
@@ -42,6 +52,8 @@
      "acceptedAnswer": {"@type": "Answer", "text": "Yes. J-SOCIAL gives every account its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch between them with one click."}},
     {"@type": "Question", "name": "Can I manage multiple Instagram accounts on a Mac?",
      "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add each Instagram account once and J-SOCIAL keeps them all logged in side by side, each with its own unread badge."}},
+    {"@type": "Question", "name": "Who made J-SOCIAL?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Jens Madsen, a photographer who builds small free apps in his spare time. Besides J-SOCIAL he makes J-MOUNT (cloud drives in Finder), J-FRUITS (a fruit merge game) and J-SLIME (a slime pet for your Dock). More at smvueno.github.io."}},
     {"@type": "Question", "name": "Is J-SOCIAL free?",
      "acceptedAnswer": {"@type": "Answer", "text": "Yes. J-SOCIAL is free to download and use, at home and at work. Selling it or charging to install or support it requires a commercial licence from Jens Madsen."}},
     {"@type": "Question", "name": "Is J-SOCIAL safe? Where are my passwords stored?",
@@ -58,8 +70,8 @@ a{color:var(--accent)}
 .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
 nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
 nav b{font-size:19px;letter-spacing:.3px}
-nav div a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
-nav div a:hover{color:var(--text)}
+nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
+nav .links a:hover{color:var(--text)}
 .hero{text-align:center;padding:48px 0 28px}
 h1{font-size:clamp(34px,5.4vw,58px);line-height:1.08;letter-spacing:-.02em;font-weight:800;max-width:860px;margin:0 auto}
 h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -106,7 +118,17 @@ summary{cursor:pointer;font-weight:600}
 details p{color:var(--mute);margin-top:10px;font-size:16px}
 footer{color:var(--mute);font-size:14px;padding:36px 0 60px;border-top:1px solid var(--line);text-align:center}
 footer a{color:var(--mute)}
-@media(max-width:560px){nav div a:not(:last-child){display:none}}
+@media(max-width:560px){nav .links a:not(:last-child){display:none}}
+.who{display:flex;gap:16px;align-items:center;margin-bottom:12px}
+.who img{border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--line)}
+.who h3{margin:0}
+.btn{min-height:48px}
+.apps{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.apps a{display:block;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;text-decoration:none;color:var(--text);border-left:4px solid var(--dot,var(--accent))}
+.apps a:hover{border-color:var(--mute);border-left-color:var(--dot,var(--accent))}
+.apps strong{display:block;font-size:18px;margin-bottom:4px}
+.apps span{color:var(--mute);font-size:15px;line-height:1.5}
+@media(max-width:640px){section{padding:52px 0}.maker img{width:96px;height:96px}.btn{width:100%;text-align:center}.btns .btn{max-width:420px}}
 </style>
 </head>
 <body>
@@ -114,7 +136,7 @@ footer a{color:var(--mute)}
 
 <nav>
   <b>J-SOCIAL</b>
-  <div><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="https://ko-fi.com/G7Z52CBZU3">☕ Donate</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
+  <div class="links"><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="#more">More apps</a><a href="https://ko-fi.com/jensmadsen">☕ Donate</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
 </nav>
 
 <header class="hero">
@@ -151,7 +173,7 @@ footer a{color:var(--mute)}
       <h2>Hi, I'm Jens. I built this for myself, then gave it away.</h2>
       <p>I'm a photographer with too many inboxes. J-SOCIAL is what I use every day to keep up with clients. I build it alone, in my spare time, and I don't run on fumes.</p>
       <p>There are no ads, no subscription and nothing is sold about you. If J-SOCIAL saves you ten minutes a day, a coffee is how you tell me to keep going. Every tip goes straight into more features and fixes.</p>
-      <a class="btn kofi" href="https://ko-fi.com/G7Z52CBZU3">☕ Buy Jens a coffee on Ko-fi</a>
+      <a class="btn kofi" href="https://ko-fi.com/jensmadsen">☕ Buy Jens a coffee on Ko-fi</a>
       <p class="small">Cards and PayPal, once or monthly. No account needed.</p>
     </div>
   </div>
@@ -181,9 +203,9 @@ footer a{color:var(--mute)}
   </table>
   <div class="two">
     <div class="cta" id="support">
-      <h3>It helps you? Pay what it's worth to you.</h3>
+      <div class="who"><img src="screenshots/jens.png" width="64" height="64" alt="Jens Madsen"><h3>It helps you? Pay what it's worth to you.</h3></div>
       <p>J-SOCIAL costs nothing, but it isn't free to make. If you use it every day, chip in the price of a coffee and keep it alive and improving.</p>
-      <a class="btn kofi" href="https://ko-fi.com/G7Z52CBZU3">☕ Support on Ko-fi</a>
+      <a class="btn kofi" href="https://ko-fi.com/jensmadsen">☕ Support on Ko-fi</a>
     </div>
     <div class="cta" id="commercial">
       <h3>Want to sell it? Let's make a deal.</h3>
@@ -199,13 +221,26 @@ footer a{color:var(--mute)}
   <details><summary>Can I use two WhatsApp accounts on one Mac?</summary><p>Yes. Every account gets its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch with one click.</p></details>
   <details><summary>Can I manage multiple Instagram accounts on a Mac?</summary><p>Yes. Add each Instagram account once and they all stay logged in side by side, each with its own unread badge.</p></details>
   <details><summary>How is this different from Electron apps like Franz, Rambox or Ferdium?</summary><p>J-SOCIAL is a native Mac app that uses the web engine already built into macOS, so the download is about 1.4 MB and the app about 4 MB. It focuses on a few services and on using little memory.</p></details>
+  <details><summary>Who made J-SOCIAL?</summary><p>Jens Madsen, a photographer who builds small free apps in his spare time. Besides J-SOCIAL he makes <a href="https://smvueno.github.io/j-mount/">J-MOUNT</a> (cloud drives in Finder), <a href="https://smvueno.github.io/j-fruits/">J-FRUITS</a> (a fruit merge game), <a href="https://smvueno.github.io/j-slime/">J-SLIME</a> (a slime pet for your Dock) and <a href="https://github.com/smvueno/j-telegram-bridge">J Telegram Bridge</a>. See <a href="https://smvueno.github.io/">everything he makes</a>.</p></details>
   <details><summary>Is it safe? Where are my passwords?</summary><p>The app stores no passwords, cookies or message text. Your logins live in macOS's own web storage on your Mac. There is no server and no tracking, and you can read the source code.</p></details>
   <details><summary>Why does macOS warn me on first launch?</summary><p>The app is not signed with a paid Apple developer certificate. You allow it once under System Settings → Privacy &amp; Security → Open Anyway.</p></details>
   <details><summary>Does it work on Intel Macs or older macOS?</summary><p>Not at the moment. It needs an Apple-silicon Mac with macOS 15.6 or newer.</p></details>
 </section>
 
+<section id="more">
+  <h2>More fun things from Jens</h2>
+  <p class="sub">Small, free apps. Same family, each with its own personality.</p>
+  <ul class="apps">
+    <li style="--dot:#2f6fe0"><a href="https://smvueno.github.io/j-mount/"><strong>J-MOUNT</strong><span>Cloud drives and servers right in Finder, from a light menu-bar app.</span></a></li>
+    <li style="--dot:#f2a516"><a href="https://smvueno.github.io/j-fruits/"><strong>J-FRUITS</strong><span>The squishy fruit merge game. Free in your browser, on phones too.</span></a></li>
+    <li style="--dot:#9b8cff"><a href="https://smvueno.github.io/j-slime/"><strong>J-SLIME</strong><span>A tiny slime pet that lives on your Mac Dock, squishes and dances to your music.</span></a></li>
+    <li style="--dot:#35d0a5"><a href="https://github.com/smvueno/j-telegram-bridge"><strong>J Telegram Bridge</strong><span>Use Claude Code on your own Linux server from Telegram.</span></a></li>
+    <li style="--dot:#ff5e5b"><a href="https://smvueno.github.io/"><strong>Jens Madsen</strong><span>See everything Jens makes.</span></a></li>
+  </ul>
+</section>
+
 <footer>
-  <p>J-SOCIAL © 2026 Jens Madsen · <a href="https://github.com/smvueno/J-SOCIAL">GitHub</a> · <a href="https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE">Licence</a> · <a href="https://ko-fi.com/G7Z52CBZU3">Ko-fi</a></p>
+  <p>J-SOCIAL © 2026 Jens Madsen · <a href="https://github.com/smvueno/J-SOCIAL">GitHub</a> · <a href="https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE">Licence</a> · <a href="https://ko-fi.com/jensmadsen">Ko-fi</a></p>
   <p>Not affiliated with Google, Meta, Instagram or WhatsApp. Their names are used only to describe which websites the app can open.</p>
 </footer>
 
