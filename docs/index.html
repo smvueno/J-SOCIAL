@@ -188,7 +188,7 @@ footer a{color:var(--mute)}
     <div class="cta" id="commercial">
       <h3>Want to sell it? Let's make a deal.</h3>
       <p>Resell J-SOCIAL, bundle it with your product, or offer paid installation and support with a commercial licence. Good offers are welcome.</p>
-      <a class="btn ghost" href="mailto:jens@phototaiken.com?subject=J-SOCIAL%20commercial%20licence">Email jens@phototaiken.com</a>
+      <a class="btn ghost" href="#commercial" data-mail="hello|harudigi.com|J-SOCIAL commercial licence" data-mail-label="Email {email}">Email hello at harudigi dot com</a>
     </div>
   </div>
 </section>
@@ -210,5 +210,18 @@ footer a{color:var(--mute)}
 </footer>
 
 </div>
+<script>
+// Email links are put together here, in the browser, so bots that harvest addresses from page source find none.
+// Search engines and AI crawlers still read the whole page.
+document.querySelectorAll('[data-mail]').forEach(function (el) {
+  var p = el.getAttribute('data-mail').split('|'), addr = p[0] + '@' + p[1];
+  if (el.tagName === 'A') {
+    el.href = 'mailto:' + addr + (p[2] ? '?subject=' + encodeURIComponent(p[2]) : '');
+    if (el.hasAttribute('data-mail-label')) el.textContent = el.getAttribute('data-mail-label').replace('{email}', addr);
+  } else {
+    el.textContent = addr;
+  }
+});
+</script>
 </body>
 </html>
