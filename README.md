@@ -6,7 +6,7 @@ Free. About 4 MB. No Electron, no tracking, no server: everything stays on your 
 
 <p align="center"><img src="docs/screenshots/demo.gif" width="720" alt="J-SOCIAL switching between a mail inbox, an Instagram inbox and a WhatsApp chat with one click each"></p>
 
-<p align="center"><sub>Demo data. The names and messages are made up.</sub></p>
+<p align="center"><sub>Demo data: the clients and messages are made up.</sub></p>
 
 ## Download
 
