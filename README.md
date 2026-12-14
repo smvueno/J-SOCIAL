@@ -65,7 +65,13 @@ The legal text is in [LICENSE](LICENSE) (MIT with the Commons Clause).
 
 ## Support the project
 
-J-SOCIAL is free and made by one person, Jens Madsen. If it saves you time, a coffee keeps it going:
+<img src="docs/screenshots/jens.png" width="96" align="left" alt="Jens Madsen">
+
+Hi, I'm Jens. I'm a photographer with too many inboxes, and I built J-SOCIAL for myself, alone, in my spare time. Then I gave it away: no ads, no subscription, nothing sold about you.
+
+It costs nothing, but it isn't free to make. If it saves you ten minutes a day, a coffee is how you tell me to keep going:
+
+<br clear="left">
 
 <p align="center"><a href="https://ko-fi.com/G7Z52CBZU3"><img height="40" src="https://storage.ko-fi.com/cdn/kofi3.png?v=6" alt="Buy me a coffee at ko-fi.com"></a></p>
 

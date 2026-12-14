@@ -92,6 +92,11 @@ td,th{padding:14px 18px;text-align:left;border-bottom:1px solid var(--line);font
 tr:last-child td{border-bottom:0}
 th{color:var(--mute);font-weight:600;font-size:14px}
 .yes{color:var(--accent2);font-weight:700}.no{color:#ff7b78;font-weight:700}
+.maker{display:flex;gap:32px;align-items:flex-start}
+.maker img{border-radius:50%;flex:none;box-shadow:0 0 0 3px var(--line)}
+.maker p{color:var(--mute);margin-bottom:14px;max-width:640px}
+.maker h2{margin-bottom:14px}
+@media(max-width:640px){.maker{flex-direction:column;gap:18px}}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:22px}
 .cta{background:linear-gradient(135deg,#1a2233,#16261f);border:1px solid var(--line);border-radius:16px;padding:30px}
 .cta h3{font-size:21px;margin-bottom:8px}
@@ -109,7 +114,7 @@ footer a{color:var(--mute)}
 
 <nav>
   <b>J-SOCIAL</b>
-  <div><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
+  <div><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="https://ko-fi.com/G7Z52CBZU3">☕ Donate</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
 </nav>
 
 <header class="hero">
@@ -139,6 +144,19 @@ footer a{color:var(--mute)}
   </div>
 </section>
 
+<section id="maker">
+  <div class="maker">
+    <img src="screenshots/jens.png" width="120" height="120" alt="Jens Madsen, the maker of J-SOCIAL">
+    <div>
+      <h2>Hi, I'm Jens. I built this for myself, then gave it away.</h2>
+      <p>I'm a photographer with too many inboxes. J-SOCIAL is what I use every day to keep up with clients. I build it alone, in my spare time, and I don't run on fumes.</p>
+      <p>There are no ads, no subscription and nothing is sold about you. If J-SOCIAL saves you ten minutes a day, a coffee is how you tell me to keep going. Every tip goes straight into more features and fixes.</p>
+      <a class="btn kofi" href="https://ko-fi.com/G7Z52CBZU3">☕ Buy Jens a coffee on Ko-fi</a>
+      <p class="small">Cards and PayPal, once or monthly. No account needed.</p>
+    </div>
+  </div>
+</section>
+
 <section id="install">
   <h2>Install in a minute</h2>
   <p class="sub">No sign-up, no installer.</p>
@@ -163,9 +181,9 @@ footer a{color:var(--mute)}
   </table>
   <div class="two">
     <div class="cta" id="support">
-      <h3>It helps you? Buy me a coffee.</h3>
-      <p>J-SOCIAL is free and has no ads. If it saves you time every day, a small donation keeps it alive and improving.</p>
-      <a class="btn kofi" href="https://ko-fi.com/G7Z52CBZU3">Support on Ko-fi</a>
+      <h3>It helps you? Pay what it's worth to you.</h3>
+      <p>J-SOCIAL costs nothing, but it isn't free to make. If you use it every day, chip in the price of a coffee and keep it alive and improving.</p>
+      <a class="btn kofi" href="https://ko-fi.com/G7Z52CBZU3">☕ Support on Ko-fi</a>
     </div>
     <div class="cta" id="commercial">
       <h3>Want to sell it? Let's make a deal.</h3>
