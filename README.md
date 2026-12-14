@@ -4,7 +4,9 @@ All your Gmail, Instagram and WhatsApp accounts in one small native Mac app. Eac
 
 Free. About 4 MB. No Electron, no tracking, no server: everything stays on your Mac.
 
-![J-SOCIAL main window with six accounts in the dock](docs/screenshots/main.jpg)
+<p align="center"><img src="docs/screenshots/main.jpg" width="720" alt="J-SOCIAL window: six accounts in the top dock with unread badges, one inbox open"></p>
+
+<p align="center"><sub>Demo data. The names and messages are made up.</sub></p>
 
 ## Download
 
@@ -25,7 +27,7 @@ Needs macOS 15.6 or newer on an Apple-silicon Mac.
 
 | Add an account | Settings |
 |---|---|
-| ![Add Account sheet](docs/screenshots/add-account.jpg) | ![Settings window](docs/screenshots/settings.jpg) |
+| <img src="docs/screenshots/add-account.jpg" width="420" alt="Add Account sheet"> | <img src="docs/screenshots/settings.jpg" width="240" alt="Settings window"> |
 
 ## Build it yourself
 

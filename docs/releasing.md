@@ -15,7 +15,7 @@ Work happens in a private repository with full history. The public repository re
 JSOCIAL_PUBLIC_REMOTE=<public repository url> ./scripts/publish-public.sh 1.0.0
 ```
 
-This pushes the current commit's files as a single commit and tags it `v1.0.0`.
+This pushes the current commit's files as a single commit and tags it `v1.0.0`. Run it again with the same version to publish a small follow-up (a README or screenshot fix) as one more commit without a new tag.
 
 ## Attach the app
 

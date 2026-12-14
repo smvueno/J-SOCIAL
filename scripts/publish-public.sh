@@ -32,7 +32,12 @@ cd - >/dev/null
 git archive HEAD | tar -x -C "$work/public"
 cd "$work/public"
 git add -A
-git commit --quiet -m "Release v${version}"
-git tag "v${version}"
-git push --quiet origin master "v${version}"
+if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
+  git commit --quiet -m "Update v${version}"
+  git push --quiet origin master
+else
+  git commit --quiet -m "Release v${version}"
+  git tag "v${version}"
+  git push --quiet origin master "v${version}"
+fi
 echo "Published v${version} to ${remote}"
