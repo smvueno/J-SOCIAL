@@ -79,7 +79,7 @@ It costs nothing, but it isn't free to make. If it saves you ten minutes a day, 
 
 Want to sell J-SOCIAL, bundle it with your product, or offer paid installation, hosting or support? You can, with a commercial licence from Jens Madsen. Good deals are welcome.
 
-Email [hello@harudigi.com](mailto:hello@harudigi.com?subject=J-SOCIAL%20commercial%20licence) with what you have in mind.
+Email [jens@harudigi.com](mailto:jens@harudigi.com?subject=J-SOCIAL%20commercial%20licence) with what you have in mind.
 
 ## Contributing
 
