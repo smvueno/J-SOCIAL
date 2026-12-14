@@ -9,7 +9,7 @@ Sources/JSocial/      the app
 Tests/JSocialTests/   one test file per type under test
 scripts/              build, check, run, signing
 Resources/            app icon and entitlements for the bundle
-docs/                 this map, lessons, architecture, recipes, signing, releasing, screenshots
+docs/                 this map, lessons, architecture, recipes, signing, releasing, screenshots, public web page (index.html)
 ```
 
 ## Source folders

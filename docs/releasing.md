@@ -26,3 +26,7 @@ gh release create v1.0.0 build/J-SOCIAL-mac.zip --repo <public owner/name> --tit
 ```
 
 The zip is ad-hoc signed. Rebuild with `./scripts/run.sh` afterwards so your own copy has its stable local signature again.
+
+## Website
+
+`docs/index.html` is the public web page, served by GitHub Pages from the public repository's `docs/` folder. It goes live with the next publish. Keep its version number, download link and licence table in step with the README.

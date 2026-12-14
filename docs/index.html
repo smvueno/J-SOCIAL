@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>J-SOCIAL: multiple Gmail, Instagram and WhatsApp accounts in one free Mac app</title>
+<meta name="description" content="J-SOCIAL is a free, native macOS app that keeps all your Gmail, Instagram and WhatsApp accounts in one small window, with unread badges and notifications. About 4 MB, no Electron, nothing leaves your Mac.">
+<link rel="canonical" href="https://smvueno.github.io/J-SOCIAL/">
+<meta name="author" content="Jens Madsen">
+<meta property="og:type" content="website">
+<meta property="og:title" content="J-SOCIAL: all your inboxes in one small Mac app">
+<meta property="og:description" content="Multiple Gmail, Instagram and WhatsApp accounts side by side. Unread badges, notifications, one click to switch. Free, native, about 4 MB.">
+<meta property="og:url" content="https://smvueno.github.io/J-SOCIAL/">
+<meta property="og:image" content="https://smvueno.github.io/J-SOCIAL/screenshots/social.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="J-SOCIAL: all your inboxes in one small Mac app">
+<meta name="twitter:description" content="Multiple Gmail, Instagram and WhatsApp accounts side by side. Free, native, about 4 MB.">
+<meta name="twitter:image" content="https://smvueno.github.io/J-SOCIAL/screenshots/social.jpg">
+<meta name="theme-color" content="#0f1216">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "J-SOCIAL",
+  "operatingSystem": "macOS 15.6 or later (Apple silicon)",
+  "applicationCategory": "CommunicationApplication",
+  "softwareVersion": "1.0.0",
+  "description": "A free, native macOS app that keeps multiple Gmail, Instagram and WhatsApp accounts in one window, with unread badges and notifications.",
+  "url": "https://smvueno.github.io/J-SOCIAL/",
+  "downloadUrl": "https://github.com/smvueno/J-SOCIAL/releases/latest/download/J-SOCIAL-mac.zip",
+  "screenshot": "https://smvueno.github.io/J-SOCIAL/screenshots/social.jpg",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+  "author": { "@type": "Person", "name": "Jens Madsen", "url": "https://github.com/smvueno" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Can I use two WhatsApp accounts on one Mac?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. J-SOCIAL gives every account its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch between them with one click."}},
+    {"@type": "Question", "name": "Can I manage multiple Instagram accounts on a Mac?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add each Instagram account once and J-SOCIAL keeps them all logged in side by side, each with its own unread badge."}},
+    {"@type": "Question", "name": "Is J-SOCIAL free?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. J-SOCIAL is free to download and use, at home and at work. Selling it or charging to install or support it requires a commercial licence from Jens Madsen."}},
+    {"@type": "Question", "name": "Is J-SOCIAL safe? Where are my passwords stored?",
+     "acceptedAnswer": {"@type": "Answer", "text": "J-SOCIAL stores no passwords, cookies or message text. Your logins stay in the web storage built into macOS, on your own Mac. There is no server and no tracking, and the source code is public."}}
+  ]
+}
+</script>
+<style>
+:root{--bg:#0f1216;--panel:#171b21;--line:#262c34;--text:#eef1f4;--mute:#9aa4b0;--accent:#5b8cff;--accent2:#35d0a5}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font:17px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
+nav b{font-size:19px;letter-spacing:.3px}
+nav div a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
+nav div a:hover{color:var(--text)}
+.hero{text-align:center;padding:48px 0 28px}
+h1{font-size:clamp(34px,5.4vw,58px);line-height:1.08;letter-spacing:-.02em;font-weight:800;max-width:860px;margin:0 auto}
+h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mute);font-size:clamp(17px,2.1vw,21px);max-width:640px;margin:20px auto 30px}
+.btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:14px 26px;border-radius:12px;font-weight:700;text-decoration:none;font-size:17px}
+.primary{background:var(--accent);color:#fff}
+.primary:hover{filter:brightness(1.1)}
+.ghost{border:1px solid var(--line);color:var(--text)}
+.ghost:hover{border-color:var(--mute)}
+.kofi{background:#ff5e5b;color:#fff}
+.small{color:var(--mute);font-size:14px;margin-top:14px}
+.shot{margin:44px auto 0;max-width:900px}
+.shot img{width:100%;height:auto;display:block;border-radius:12px;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px var(--line)}
+.shot figcaption{color:var(--mute);font-size:13px;text-align:center;margin-top:12px}
+section{padding:72px 0;border-top:1px solid var(--line)}
+section.first{border-top:0}
+h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.01em;line-height:1.2;margin-bottom:12px}
+.sub{color:var(--mute);max-width:640px;margin-bottom:34px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
+.card h3{font-size:18px;margin-bottom:6px}
+.card p{color:var(--mute);font-size:15.5px}
+ol.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--mute);font-size:15.5px}
+ol.steps li::before{content:counter(s);display:flex;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;align-items:center;justify-content:center;margin-bottom:12px}
+ol.steps b{color:var(--text)}
+table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+td,th{padding:14px 18px;text-align:left;border-bottom:1px solid var(--line);font-size:16px}
+tr:last-child td{border-bottom:0}
+th{color:var(--mute);font-weight:600;font-size:14px}
+.yes{color:var(--accent2);font-weight:700}.no{color:#ff7b78;font-weight:700}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:22px}
+.cta{background:linear-gradient(135deg,#1a2233,#16261f);border:1px solid var(--line);border-radius:16px;padding:30px}
+.cta h3{font-size:21px;margin-bottom:8px}
+.cta p{color:var(--mute);margin-bottom:18px;font-size:16px}
+details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:10px}
+summary{cursor:pointer;font-weight:600}
+details p{color:var(--mute);margin-top:10px;font-size:16px}
+footer{color:var(--mute);font-size:14px;padding:36px 0 60px;border-top:1px solid var(--line);text-align:center}
+footer a{color:var(--mute)}
+@media(max-width:560px){nav div a:not(:last-child){display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav>
+  <b>J-SOCIAL</b>
+  <div><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
+</nav>
+
+<header class="hero">
+  <h1>All your Gmail, Instagram and WhatsApp accounts in <em>one small Mac app</em></h1>
+  <p class="lead">Stay logged in to every account at once. See what's unread at a glance. Switch with one click. Free, native and about 4&nbsp;MB.</p>
+  <div class="btns">
+    <a class="btn primary" href="https://github.com/smvueno/J-SOCIAL/releases/latest/download/J-SOCIAL-mac.zip">Download for Mac, free</a>
+    <a class="btn ghost" href="https://github.com/smvueno/J-SOCIAL">View on GitHub</a>
+  </div>
+  <p class="small">macOS 15.6 or newer · Apple silicon · version 1.0.0</p>
+  <figure class="shot">
+    <img src="screenshots/demo.gif" width="900" height="668" alt="J-SOCIAL on macOS switching between a mail inbox, an Instagram inbox and a WhatsApp chat, with unread badges on each account">
+    <figcaption>Demo data: the clients and messages are made up.</figcaption>
+  </figure>
+</header>
+
+<section id="features" class="first">
+  <h2>Built for people with too many inboxes</h2>
+  <p class="sub">Freelancers, shop owners, social media managers, anyone running more than one account per service.</p>
+  <div class="grid">
+    <div class="card"><h3>Many accounts, one window</h3><p>Use multiple Gmail, Instagram and WhatsApp accounts side by side. Each one has its own private profile, so logins never mix. Any other website works as a custom account.</p></div>
+    <div class="card"><h3>Unread at a glance</h3><p>A badge on every account, a total on the Dock icon, and a notification with sound when something new arrives.</p></div>
+    <div class="card"><h3>Light on your Mac</h3><p>No Electron, no bundled browser. J-SOCIAL uses the web engine already inside macOS, and you decide which accounts stay loaded and which only check in.</p></div>
+    <div class="card"><h3>Reads without marking as read</h3><p>Background accounts are checked for new messages without opening your chats.</p></div>
+    <div class="card"><h3>Private by design</h3><p>No passwords, cookies or message text are saved by the app. No server, no tracking, no account with us. Everything stays on your Mac.</p></div>
+    <div class="card"><h3>Yours to change</h3><p>The source is public. Each service is a small folder of settings and scripts, so you or your AI assistant can adjust one or add your own.</p></div>
+  </div>
+</section>
+
+<section id="install">
+  <h2>Install in a minute</h2>
+  <p class="sub">No sign-up, no installer.</p>
+  <ol class="steps">
+    <li><b>Download</b> J-SOCIAL-mac.zip and unzip it.</li>
+    <li><b>Drag</b> J-SOCIAL into your Applications folder and open it.</li>
+    <li><b>Allow it once.</b> macOS blocks apps without a paid Apple certificate: open System Settings → Privacy &amp; Security and click <b>Open Anyway</b>.</li>
+  </ol>
+  <p class="small">Prefer to build it yourself? <a href="https://github.com/smvueno/J-SOCIAL#build-it-yourself">Three commands on GitHub.</a></p>
+</section>
+
+<section id="licence">
+  <h2>Free to use. Not free to sell.</h2>
+  <p class="sub">J-SOCIAL is made by one person, Jens Madsen. Use it as much as you like; selling it is reserved.</p>
+  <table>
+    <tr><th>You want to</th><th>Allowed?</th></tr>
+    <tr><td>Use J-SOCIAL at home or at work</td><td class="yes">Yes, free</td></tr>
+    <tr><td>Install it on all computers in your own company</td><td class="yes">Yes, free</td></tr>
+    <tr><td>Change it and share your version for free, with credit to Jens Madsen</td><td class="yes">Yes, free</td></tr>
+    <tr><td>Sell J-SOCIAL or a renamed copy</td><td class="no">Needs a deal</td></tr>
+    <tr><td>Charge people to install, set up, host or support it</td><td class="no">Needs a deal</td></tr>
+  </table>
+  <div class="two">
+    <div class="cta" id="support">
+      <h3>It helps you? Buy me a coffee.</h3>
+      <p>J-SOCIAL is free and has no ads. If it saves you time every day, a small donation keeps it alive and improving.</p>
+      <a class="btn kofi" href="https://ko-fi.com/G7Z52CBZU3">Support on Ko-fi</a>
+    </div>
+    <div class="cta" id="commercial">
+      <h3>Want to sell it? Let's make a deal.</h3>
+      <p>Resell J-SOCIAL, bundle it with your product, or offer paid installation and support with a commercial licence. Good offers are welcome.</p>
+      <a class="btn ghost" href="https://github.com/smvueno/J-SOCIAL/issues/new?title=Commercial%20licence">Ask for a commercial licence</a>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <h2>Questions</h2>
+  
+  <details><summary>Can I use two WhatsApp accounts on one Mac?</summary><p>Yes. Every account gets its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch with one click.</p></details>
+  <details><summary>Can I manage multiple Instagram accounts on a Mac?</summary><p>Yes. Add each Instagram account once and they all stay logged in side by side, each with its own unread badge.</p></details>
+  <details><summary>How is this different from Electron apps like Franz, Rambox or Ferdium?</summary><p>J-SOCIAL is a native Mac app that uses the web engine already built into macOS, so the download is about 1.4 MB and the app about 4 MB. It focuses on a few services and on using little memory.</p></details>
+  <details><summary>Is it safe? Where are my passwords?</summary><p>The app stores no passwords, cookies or message text. Your logins live in macOS's own web storage on your Mac. There is no server and no tracking, and you can read the source code.</p></details>
+  <details><summary>Why does macOS warn me on first launch?</summary><p>The app is not signed with a paid Apple developer certificate. You allow it once under System Settings → Privacy &amp; Security → Open Anyway.</p></details>
+  <details><summary>Does it work on Intel Macs or older macOS?</summary><p>Not at the moment. It needs an Apple-silicon Mac with macOS 15.6 or newer.</p></details>
+</section>
+
+<footer>
+  <p>J-SOCIAL © 2026 Jens Madsen · <a href="https://github.com/smvueno/J-SOCIAL">GitHub</a> · <a href="https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE">Licence</a> · <a href="https://ko-fi.com/G7Z52CBZU3">Ko-fi</a></p>
+  <p>Not affiliated with Google, Meta, Instagram or WhatsApp. Their names are used only to describe which websites the app can open.</p>
+</footer>
+
+</div>
+</body>
+</html>
