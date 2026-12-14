@@ -66,6 +66,7 @@ One folder per service. `recipe.json` declares the service; the scripts run insi
 | `scripts/check.sh` | Map guard, build, all tests. Run before every commit |
 | `scripts/run.sh` | Build the signed app and launch it. The only supported way to launch |
 | `scripts/bundle-macos.sh` | Build the signed app without launching |
+| `scripts/set-contact-email.sh` | Put the commercial-licence contact address (from an environment variable) on the web page and in the README |
 | `scripts/publish-public.sh` | Copy the current commit to the public repository as one commit. See [releasing.md](releasing.md) |
 | `scripts/verify-dev-signing.sh`, `ensure-dev-signing-identity.sh`, `fix-webcrypto-keychain.sh` | Signing set-up and repair |
 | `scripts/generate-app-icon.sh`, `generate-simple-icons-index.sh` | Regenerate bundled assets |

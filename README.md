@@ -73,7 +73,7 @@ J-SOCIAL is free and made by one person, Jens Madsen. If it saves you time, a co
 
 Want to sell J-SOCIAL, bundle it with your product, or offer paid installation, hosting or support? You can, with a commercial licence from Jens Madsen. Good deals are welcome.
 
-[Open an issue](https://github.com/smvueno/J-SOCIAL/issues/new) titled "Commercial licence" with what you have in mind, and Jens will get in touch.
+Email [jens@phototaiken.com](mailto:jens@phototaiken.com?subject=J-SOCIAL%20commercial%20licence) with what you have in mind.
 
 ## Contributing
 
