@@ -4,7 +4,7 @@ All your Gmail, Instagram and WhatsApp accounts in one small native Mac app. Eac
 
 Free. About 4 MB. No Electron, no tracking, no server: everything stays on your Mac.
 
-<p align="center"><img src="docs/screenshots/main.jpg" width="720" alt="J-SOCIAL window: six accounts in the top dock with unread badges, one inbox open"></p>
+<p align="center"><img src="docs/screenshots/demo.gif" width="720" alt="J-SOCIAL switching between a mail inbox, an Instagram inbox and a WhatsApp chat with one click each"></p>
 
 <p align="center"><sub>Demo data. The names and messages are made up.</sub></p>
 
