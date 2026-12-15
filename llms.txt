@@ -1,0 +1,42 @@
+# J-SOCIAL
+
+> J-SOCIAL is a free, native macOS app by Jens Madsen that keeps all your Gmail, Instagram and WhatsApp accounts in one small window. Each account stays logged in on its own, with unread badges, a total on the Dock icon and notifications. About 4 MB, no Electron. The app has no tracking. This page counts visits with Cloudflare Web Analytics, which uses no cookies. The app sends nothing to a server of mine; your accounts talk only to the sites you open in them.
+
+- Page: https://smvueno.github.io/J-SOCIAL/
+- Code: https://github.com/smvueno/J-SOCIAL
+- Download: https://github.com/smvueno/J-SOCIAL/releases/latest/download/J-SOCIAL-mac.zip
+- Price: free
+- Needs: a Mac with Apple silicon and macOS 15.6 or newer. Not for Intel Macs or older macOS.
+- Privacy: The app's own files hold no passwords or message text. Your logins stay in the web storage built into macOS. The app has no tracking and no account with us, and sends nothing to a server of mine.
+
+## How to get it
+
+1. Download J-SOCIAL-mac.zip, unzip it and drag J-SOCIAL into Applications.
+2. Open it. macOS blocks the first launch because the app is not signed with a paid Apple certificate: open System Settings, Privacy & Security, and click Open Anyway. You only do this once.
+3. Prefer to build it yourself? Clone the repo and run ./scripts/run.sh (Xcode command line tools, Swift 6).
+
+## What it does
+
+- Many accounts, one window: several Gmail, Instagram and WhatsApp logins side by side, each in its own private profile. Any other website works as a custom account.
+- Unread at a glance: a badge per account, a total on the Dock icon, and a notification with sound. Gmail counts your Primary inbox and Instagram counts messages. Sleeping accounts check every few minutes, as often as you set.
+- No bundled browser: uses the web engine already inside macOS; you choose per account whether it stays loaded or only checks in.
+- Tries not to mark chats as read: background accounts are checked without opening your chats. Best effort: a service can still mark a message as read.
+
+## Licence
+
+MIT + Commons Clause, Copyright (c) 2026 Jens Madsen. Free to use at home or at work, on all computers in your own company, and to change and share for free with credit. Not free to sell: selling it, or charging for installing, hosting or support, needs a deal.
+Licence text: https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE
+
+## Contact
+
+Deals and licences: jens@harudigi.com
+Tips: https://ko-fi.com/jensmadsen
+
+## More from Jens Madsen
+
+- Home: https://smvueno.github.io/
+- J-MOUNT: https://smvueno.github.io/j-mount/ (cloud drives and servers in Finder, with AI control)
+- J-FRUITS: https://smvueno.github.io/j-fruits/ (a fruit merge game where you drop or throw the fruit, in your browser)
+- J-SLIME: https://smvueno.github.io/j-slime/ (a slime pet that lives on your Dock)
+- J Telegram Bridge: https://github.com/smvueno/j-telegram-bridge
+- GitHub: https://github.com/smvueno
