@@ -36,7 +36,7 @@ Tips: https://ko-fi.com/jensmadsen
 
 - Home: https://smvueno.github.io/
 - J-MOUNT: https://smvueno.github.io/j-mount/ (cloud drives and servers in Finder, with AI control)
-- J-FRUITS: https://smvueno.github.io/j-fruits/ (a squishy fruit merge game in your browser)
+- J-FRUITS: https://smvueno.github.io/j-fruits/ (a fruit merge game where you drop or throw the fruit, in your browser)
 - J-SLIME: https://smvueno.github.io/j-slime/ (a slime pet that lives on your Dock)
 - J Telegram Bridge: https://github.com/smvueno/j-telegram-bridge
 - GitHub: https://github.com/smvueno
