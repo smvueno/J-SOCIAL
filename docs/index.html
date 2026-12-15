@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>J-SOCIAL: multiple Gmail, Instagram and WhatsApp accounts in one free Mac app</title>
-<meta name="description" content="J-SOCIAL is a free, native macOS app that keeps all your Gmail, Instagram and WhatsApp accounts in one small window, with unread badges and notifications. About 4 MB, no Electron, nothing leaves your Mac.">
+<meta name="description" content="J-SOCIAL is a free, native macOS app that keeps all your Gmail, Instagram and WhatsApp accounts in one small window, with unread badges and notifications. About 4 MB, no Electron, nothing sent to a server of mine.">
 <link rel="canonical" href="https://smvueno.github.io/J-SOCIAL/">
 <meta name="author" content="Jens Madsen">
 <meta name="robots" content="index, follow, max-image-preview:large">
@@ -55,106 +55,124 @@
   "@type": "FAQPage",
   "mainEntity": [
     {"@type": "Question", "name": "Can I use two WhatsApp accounts on one Mac?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Yes. J-SOCIAL gives every account its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch between them with one click."}},
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every account gets its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch with one click."}},
     {"@type": "Question", "name": "Can I manage multiple Instagram accounts on a Mac?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add each Instagram account once and J-SOCIAL keeps them all logged in side by side, each with its own unread badge."}},
-    {"@type": "Question", "name": "Who made J-SOCIAL?",
-     "acceptedAnswer": {"@type": "Answer", "text": "Jens Madsen, a photographer who builds small free apps in his spare time. Besides J-SOCIAL he makes J-MOUNT (cloud drives in Finder), J-FRUITS (a fruit merge game) and J-SLIME (a slime pet for your Dock). More at smvueno.github.io."}},
+     "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add each Instagram account once and they all stay logged in side by side, each with its own unread badge."}},
+    {"@type": "Question", "name": "How is this different from Electron apps like Franz, Rambox or Ferdium?",
+     "acceptedAnswer": {"@type": "Answer", "text": "J-SOCIAL is a native Mac app that uses the web engine already built into macOS, so the download is about 1.4 MB and the app about 4 MB. It focuses on a few services."}},
     {"@type": "Question", "name": "Is J-SOCIAL free?",
      "acceptedAnswer": {"@type": "Answer", "text": "Yes. J-SOCIAL is free to download and use, at home and at work. Selling it or charging to install or support it requires a commercial licence from Jens Madsen."}},
-    {"@type": "Question", "name": "Is J-SOCIAL safe? Where are my passwords stored?",
-     "acceptedAnswer": {"@type": "Answer", "text": "J-SOCIAL stores no passwords, cookies or message text. Your logins stay in the web storage built into macOS, on your own Mac. There is no server and no tracking, and the source code is public."}}
+    {"@type": "Question", "name": "Who made J-SOCIAL?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Jens Madsen, a photographer who builds small free apps in his spare time. Besides J-SOCIAL he makes J-MOUNT (cloud drives in Finder), J-FRUITS (a fruit merge game), J-SLIME (a slime pet for your Dock) and J Telegram Bridge. See everything he makes."}},
+    {"@type": "Question", "name": "Is it safe? Where are my passwords?",
+     "acceptedAnswer": {"@type": "Answer", "text": "The app's own files hold no passwords or message text. Your logins stay in the web storage built into macOS, and the app sends nothing to a server of mine. You can read the source code."}},
+    {"@type": "Question", "name": "Why does macOS warn me on first launch?",
+     "acceptedAnswer": {"@type": "Answer", "text": "The app is not signed with a paid Apple developer certificate. You allow it once under System Settings → Privacy & Security → Open Anyway."}},
+    {"@type": "Question", "name": "Does it work on Intel Macs or older macOS?",
+     "acceptedAnswer": {"@type": "Answer", "text": "Not at the moment. It needs an Apple-silicon Mac with macOS 15.6 or newer."}}
   ]
 }
 </script>
+<link rel="preload" href="fonts/figtree-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-:root{--bg:#0f1216;--panel:#171b21;--line:#262c34;--text:#eef1f4;--mute:#9aa4b0;--accent:#5b8cff;--accent2:#35d0a5}
+@font-face{font-family:Figtree;font-style:normal;font-weight:600 800;font-display:swap;src:url(fonts/figtree-latin.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+:root{--font-head:Figtree,-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",Arial,sans-serif;--bg:#0f1216;--panel:#171b21;--line:#262c34;--text:#eef1f4;--mute:#9aa4b0;--accent:#5b8cff;--accent-fill:#2f5fd6;--accent2:#35d0a5;--kofi:#c8322f;--no:#ff7b78;--r:14px;--measure:640px;--gap:18px;--fs-xs:13px;--fs-sm:14px;--fs-nav:15px;--fs-card:15.5px;--fs-text:16px;--fs-base:17px;--fs-h3:18px;--fs-brand:19px;--fs-cta:21px;--fs-big:22px;--fs-h1:clamp(34px,5.4vw,58px);--fs-h2:clamp(26px,3.4vw,36px);--fs-lead:clamp(17px,2.1vw,21px);--shadow:0 30px 90px rgba(0,0,0,.6)}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth}
-body{background:var(--bg);color:var(--text);font:17px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+@media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+body{background:var(--bg);color:var(--text);font:var(--fs-base)/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}
 .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
 nav{display:flex;justify-content:space-between;align-items:center;padding:22px 0}
-nav b{font-size:19px;letter-spacing:.3px}
-nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:15px}
+h1,h2,h3,nav b{font-family:var(--font-head)}
+nav b{font-size:var(--fs-brand);letter-spacing:.3px}
+nav .links a{color:var(--mute);text-decoration:none;margin-left:22px;font-size:var(--fs-nav)}
 nav .links a:hover{color:var(--text)}
-.hero{text-align:center;padding:48px 0 28px}
-h1{font-size:clamp(34px,5.4vw,58px);line-height:1.08;letter-spacing:-.02em;font-weight:800;max-width:860px;margin:0 auto}
-h1 em{font-style:normal;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.lead{color:var(--mute);font-size:clamp(17px,2.1vw,21px);max-width:640px;margin:20px auto 30px}
-.btns{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-.btn{display:inline-block;padding:14px 26px;border-radius:12px;font-weight:700;text-decoration:none;font-size:17px}
-.primary{background:var(--accent);color:#fff}
-.primary:hover{filter:brightness(1.1)}
+.hero{display:grid;grid-template-columns:1fr;gap:36px;align-items:center;padding:48px 0 28px}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
+h1{font-size:var(--fs-h1);line-height:1.08;letter-spacing:-.02em;font-weight:800;}
+h1 em{font-style:normal;color:var(--accent)}
+.lead{color:var(--mute);font-size:var(--fs-lead);max-width:var(--measure);margin:20px 0 30px}
+.btns{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.btn{display:inline-block;padding:14px 26px;border-radius:var(--r);font-weight:700;text-decoration:none;font-size:var(--fs-base);min-height:48px}
+.btn:is(.primary,.kofi):hover{filter:brightness(1.1)}
+.btn:active{transform:translateY(1px)}
+.primary{background:var(--accent-fill);color:#fff}
 .ghost{border:1px solid var(--line);color:var(--text)}
 .ghost:hover{border-color:var(--mute)}
-.kofi{background:#ff5e5b;color:#fff}
-.small{color:var(--mute);font-size:14px;margin-top:14px}
-.shot{margin:44px auto 0;max-width:900px}
-.shot img{width:100%;height:auto;display:block;border-radius:12px;box-shadow:0 30px 90px rgba(0,0,0,.6),0 0 0 1px var(--line)}
-.shot figcaption{color:var(--mute);font-size:13px;text-align:center;margin-top:12px}
+.kofi{background:var(--kofi);color:#fff}
+.small{color:var(--mute);font-size:var(--fs-sm);margin-top:14px}
+.shot{max-width:900px}
+.shot video{width:100%;height:auto;display:block;border-radius:var(--r);box-shadow:var(--shadow),0 0 0 1px var(--line)}
+.shot figcaption{color:var(--mute);font-size:var(--fs-xs);margin-top:12px}
 section{padding:72px 0;border-top:1px solid var(--line)}
 section.first{border-top:0}
-h2{font-size:clamp(26px,3.4vw,36px);letter-spacing:-.01em;line-height:1.2;margin-bottom:12px}
-.sub{color:var(--mute);max-width:640px;margin-bottom:34px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
-.card h3{font-size:18px;margin-bottom:6px}
-.card p{color:var(--mute);font-size:15.5px}
-ol.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
-ol.steps li{counter-increment:s;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px;color:var(--mute);font-size:15.5px}
-ol.steps li::before{content:counter(s);display:flex;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;align-items:center;justify-content:center;margin-bottom:12px}
+h2{font-size:var(--fs-h2);letter-spacing:-.01em;line-height:1.2;margin-bottom:12px}
+.sub{color:var(--mute);max-width:var(--measure);margin-bottom:34px}
+.sub.tight{margin-bottom:0}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:var(--gap)}
+.grid .card{grid-column:span 12}
+@media(min-width:640px){.grid .card{grid-column:span 6}.grid .card.big h3{font-size:var(--fs-big)}.grid .card.big p{font-size:var(--fs-base)}}
+@media(min-width:900px){.grid .card{grid-column:span 3}.grid .card.big{grid-column:span 6}}
+.card,ol.steps li,table,.cta,details,.apps a{background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.card{padding:24px}
+.card h3{font-size:var(--fs-h3);margin-bottom:6px}
+.card p{color:var(--mute);font-size:var(--fs-card)}
+ol.steps{list-style:none;counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--gap)}
+ol.steps li{counter-increment:s;padding:24px;color:var(--mute);font-size:var(--fs-card)}
+ol.steps li::before{content:counter(s);display:flex;width:30px;height:30px;border-radius:50%;background:var(--accent-fill);color:#fff;font-weight:700;align-items:center;justify-content:center;margin-bottom:12px}
 ol.steps b{color:var(--text)}
-table{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-td,th{padding:14px 18px;text-align:left;border-bottom:1px solid var(--line);font-size:16px}
+table{width:100%;border-collapse:collapse;overflow:hidden}
+td,th{padding:14px 18px;text-align:left;border-bottom:1px solid var(--line);font-size:var(--fs-text)}
 tr:last-child td{border-bottom:0}
-th{color:var(--mute);font-weight:600;font-size:14px}
-.yes{color:var(--accent2);font-weight:700}.no{color:#ff7b78;font-weight:700}
+th{color:var(--mute);font-weight:600;font-size:var(--fs-sm)}
+.yes{color:var(--accent2);font-weight:700}.no{color:var(--no);font-weight:700}
 .maker{display:flex;gap:32px;align-items:flex-start}
-.maker img{border-radius:50%;flex:none;box-shadow:0 0 0 3px var(--line)}
-.maker p{color:var(--mute);margin-bottom:14px;max-width:640px}
+.avatar{border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--line)}
+.maker p{color:var(--mute);margin-bottom:14px;max-width:var(--measure)}
 .maker h2{margin-bottom:14px}
-@media(max-width:640px){.maker{flex-direction:column;gap:18px}}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-top:22px}
-.cta{background:linear-gradient(135deg,#1a2233,#16261f);border:1px solid var(--line);border-radius:16px;padding:30px}
-.cta h3{font-size:21px;margin-bottom:8px}
-.cta p{color:var(--mute);margin-bottom:18px;font-size:16px}
-details{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:10px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:var(--gap);margin-top:22px}
+.cta{padding:30px}
+.cta h3{font-size:var(--fs-cta);margin-bottom:8px}
+.cta p{color:var(--mute);margin-bottom:18px;font-size:var(--fs-text)}
+details{padding:16px 20px;margin-bottom:10px}
 summary{cursor:pointer;font-weight:600}
-details p{color:var(--mute);margin-top:10px;font-size:16px}
-footer{color:var(--mute);font-size:14px;padding:36px 0 60px;border-top:1px solid var(--line);text-align:center}
+details p{color:var(--mute);margin-top:10px;font-size:var(--fs-text)}
+footer{color:var(--mute);font-size:var(--fs-sm);padding:36px 0 60px;border-top:1px solid var(--line);text-align:center}
 footer a{color:var(--mute)}
-@media(max-width:560px){nav .links a:not(:last-child){display:none}}
 .who{display:flex;gap:16px;align-items:center;margin-bottom:12px}
-.who img{border-radius:50%;flex:none;box-shadow:0 0 0 2px var(--line)}
 .who h3{margin:0}
-.btn{min-height:48px}
 .apps{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
-.apps a{display:block;height:100%;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;text-decoration:none;color:var(--text);border-left:4px solid var(--dot,var(--accent))}
-.apps a:hover{border-color:var(--mute);border-left-color:var(--dot,var(--accent))}
-.apps strong{display:block;font-size:18px;margin-bottom:4px}
-.apps span{color:var(--mute);font-size:15px;line-height:1.5}
-@media(max-width:640px){section{padding:52px 0}.maker img{width:96px;height:96px}.btn{width:100%;text-align:center}.btns .btn{max-width:420px}}
+.apps a{display:block;height:100%;padding:20px 22px;text-decoration:none;color:var(--text)}
+.apps a:hover{border-color:var(--mute)}
+.apps strong{display:block;font-size:var(--fs-h3);margin-bottom:4px}
+.apps span{color:var(--mute);font-size:var(--fs-nav);line-height:1.5}
+.legal-note{margin-bottom:16px}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+@media(max-width:640px){section{padding:52px 0}.maker{flex-direction:column;gap:var(--gap)}.maker .avatar{width:96px;height:96px}.primary{width:100%;text-align:center}}
+@media(max-width:560px){nav .links a:not(:last-child){display:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
 
-<nav>
+<nav aria-label="Page">
   <b>J-SOCIAL</b>
-  <div class="links"><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="#more">More apps</a><a href="https://ko-fi.com/jensmadsen">☕ Donate</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
+  <div class="links"><a href="#features">Features</a><a href="#install">Install</a><a href="#licence">Licence</a><a href="#more">More apps</a><a href="https://ko-fi.com/jensmadsen">Donate</a><a href="https://github.com/smvueno/J-SOCIAL">GitHub</a></div>
 </nav>
 
+<main>
 <header class="hero">
+  <div>
   <h1>All your Gmail, Instagram and WhatsApp accounts in <em>one small Mac app</em></h1>
   <p class="lead">Stay logged in to every account at once. See what's unread at a glance. Switch with one click. Free, native and about 4&nbsp;MB.</p>
   <div class="btns">
     <a class="btn primary" href="https://github.com/smvueno/J-SOCIAL/releases/latest/download/J-SOCIAL-mac.zip">Download for Mac, free</a>
-    <a class="btn ghost" href="https://github.com/smvueno/J-SOCIAL">View on GitHub</a>
+    <a href="https://github.com/smvueno/J-SOCIAL">View on GitHub</a>
   </div>
   <p class="small">macOS 15.6 or newer · Apple silicon · version 1.0.0</p>
+  </div>
   <figure class="shot">
-    <img src="screenshots/demo.gif" width="900" height="668" alt="J-SOCIAL on macOS switching between a mail inbox, an Instagram inbox and a WhatsApp chat, with unread badges on each account">
+    <video id="demo" src="screenshots/demo.mp4" poster="screenshots/social.jpg" width="900" height="668" autoplay muted loop playsinline controls aria-label="J-SOCIAL on macOS switching between a mail inbox, an Instagram inbox and a WhatsApp chat, with unread badges on each account"></video>
     <figcaption>Demo data: the clients and messages are made up.</figcaption>
   </figure>
 </header>
@@ -163,23 +181,23 @@ footer a{color:var(--mute)}
   <h2>Built for people with too many inboxes</h2>
   <p class="sub">Freelancers, shop owners, social media managers, anyone running more than one account per service.</p>
   <div class="grid">
-    <div class="card"><h3>Many accounts, one window</h3><p>Use multiple Gmail, Instagram and WhatsApp accounts side by side. Each one has its own private profile, so logins never mix. Any other website works as a custom account.</p></div>
-    <div class="card"><h3>Unread at a glance</h3><p>A badge on every account, a total on the Dock icon, and a notification with sound when something new arrives.</p></div>
-    <div class="card"><h3>Light on your Mac</h3><p>No Electron, no bundled browser. J-SOCIAL uses the web engine already inside macOS, and you decide which accounts stay loaded and which only check in.</p></div>
-    <div class="card"><h3>Reads without marking as read</h3><p>Background accounts are checked for new messages without opening your chats.</p></div>
-    <div class="card"><h3>Private by design</h3><p>No passwords, cookies or message text are saved by the app. No server, no tracking, no account with us. Everything stays on your Mac.</p></div>
+    <div class="card big"><h3>Many accounts, one window</h3><p>Use multiple Gmail, Instagram and WhatsApp accounts side by side. Each one has its own private profile, so logins never mix. Any other website works as a custom account.</p></div>
+    <div class="card big"><h3>Unread at a glance</h3><p>A badge on every account, a total on the Dock icon, and a notification with sound when something new arrives. Gmail counts your Primary inbox and Instagram counts messages. Sleeping accounts check every few minutes, as often as you set.</p></div>
+    <div class="card"><h3>No bundled browser</h3><p>J-SOCIAL uses the web engine already inside macOS, and you decide which accounts stay loaded and which only check in.</p></div>
+    <div class="card"><h3>Tries not to mark chats as read</h3><p>Background accounts are checked for new messages without opening your chats. This is best effort: a service can still mark a message as read.</p></div>
+    <div class="card"><h3>Private by design</h3><p>The app's own files hold no passwords or message text, and it sends nothing to a server of mine. Your accounts talk only to the sites you open in them, such as Gmail, Instagram and WhatsApp.</p></div>
     <div class="card"><h3>Yours to change</h3><p>The source is public. Each service is a small folder of settings and scripts, so you or your AI assistant can adjust one or add your own.</p></div>
   </div>
 </section>
 
 <section id="maker">
   <div class="maker">
-    <img src="screenshots/jens.png" width="120" height="120" alt="Jens Madsen, the maker of J-SOCIAL">
+    <img class="avatar" src="screenshots/jens.png" width="120" height="120" alt="Jens Madsen, the maker of J-SOCIAL">
     <div>
       <h2>Hi, I'm Jens. I built this for myself, then gave it away.</h2>
       <p>I'm a photographer with too many inboxes. J-SOCIAL is what I use every day to keep up with clients. I build it alone, in my spare time, and I don't run on fumes.</p>
-      <p>There are no ads, no subscription and nothing is sold about you. If J-SOCIAL saves you ten minutes a day, a coffee is how you tell me to keep going. Every tip goes straight into more features and fixes.</p>
-      <a class="btn kofi" href="https://ko-fi.com/jensmadsen">☕ Buy Jens a coffee on Ko-fi</a>
+      <p>J-SOCIAL is free and shows no ads. If J-SOCIAL saves you ten minutes a day, a coffee is how you tell me to keep going. Every tip goes straight into more features and fixes.</p>
+      <a class="btn kofi" href="https://ko-fi.com/jensmadsen">Buy Jens a coffee on Ko-fi</a>
       <p class="small">Cards and PayPal, once or monthly. No account needed.</p>
     </div>
   </div>
@@ -187,7 +205,7 @@ footer a{color:var(--mute)}
 
 <section id="install">
   <h2>Install in a minute</h2>
-  <p class="sub">No sign-up, no installer.</p>
+  <p class="sub">Unzip, drag to Applications, allow it once.</p>
   <ol class="steps">
     <li><b>Download</b> J-SOCIAL-mac.zip and unzip it.</li>
     <li><b>Drag</b> J-SOCIAL into your Applications folder and open it.</li>
@@ -198,10 +216,11 @@ footer a{color:var(--mute)}
 
 <section id="licence">
   <h2>Free to use. Not free to sell.</h2>
-  <p class="sub">J-SOCIAL is made by one person, Jens Madsen. Use it as much as you like; selling it is reserved.</p>
-  <p class="small" style="margin:-12px 0 16px">The legal text is MIT + Commons Clause. <a href="https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE">Read the full LICENSE</a></p>
+  <p class="sub tight">J-SOCIAL is made by one person, Jens Madsen. Use it as much as you like; selling it is reserved.</p>
+  <p class="small legal-note">The legal text is MIT + Commons Clause. <a href="https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE">Read the full LICENSE</a></p>
   <table>
-    <tr><th>You want to</th><th>Allowed?</th></tr>
+    <caption class="visually-hidden">What you may do with J-SOCIAL</caption>
+    <thead><tr><th scope="col">You want to</th><th scope="col">Allowed?</th></tr></thead>
     <tr><td>Use J-SOCIAL at home or at work</td><td class="yes">Yes, free</td></tr>
     <tr><td>Install it on all computers in your own company</td><td class="yes">Yes, free</td></tr>
     <tr><td>Change it and share your version for free, with credit to Jens Madsen</td><td class="yes">Yes, free</td></tr>
@@ -210,9 +229,9 @@ footer a{color:var(--mute)}
   </table>
   <div class="two">
     <div class="cta" id="support">
-      <div class="who"><img src="screenshots/jens.png" width="64" height="64" alt="Jens Madsen"><h3>It helps you? Pay what it's worth to you.</h3></div>
+      <div class="who"><img class="avatar" src="screenshots/jens.png" width="64" height="64" alt="Jens Madsen"><h3>It helps you? Pay what it's worth to you.</h3></div>
       <p>J-SOCIAL costs nothing, but it isn't free to make. If you use it every day, chip in the price of a coffee and keep it alive and improving.</p>
-      <a class="btn kofi" href="https://ko-fi.com/jensmadsen">☕ Support on Ko-fi</a>
+      <a class="btn kofi" href="https://ko-fi.com/jensmadsen">Support on Ko-fi</a>
     </div>
     <div class="cta" id="commercial">
       <h3>Want to sell it? Let's make a deal.</h3>
@@ -227,9 +246,10 @@ footer a{color:var(--mute)}
   
   <details><summary>Can I use two WhatsApp accounts on one Mac?</summary><p>Yes. Every account gets its own private profile, so you can stay logged in to several WhatsApp Web accounts at the same time and switch with one click.</p></details>
   <details><summary>Can I manage multiple Instagram accounts on a Mac?</summary><p>Yes. Add each Instagram account once and they all stay logged in side by side, each with its own unread badge.</p></details>
-  <details><summary>How is this different from Electron apps like Franz, Rambox or Ferdium?</summary><p>J-SOCIAL is a native Mac app that uses the web engine already built into macOS, so the download is about 1.4 MB and the app about 4 MB. It focuses on a few services and on using little memory.</p></details>
+  <details><summary>How is this different from Electron apps like Franz, Rambox or Ferdium?</summary><p>J-SOCIAL is a native Mac app that uses the web engine already built into macOS, so the download is about 1.4 MB and the app about 4 MB. It focuses on a few services.</p></details>
+  <details><summary>Is J-SOCIAL free?</summary><p>Yes. J-SOCIAL is free to download and use, at home and at work. Selling it or charging to install or support it requires a commercial licence from Jens Madsen.</p></details>
   <details><summary>Who made J-SOCIAL?</summary><p>Jens Madsen, a photographer who builds small free apps in his spare time. Besides J-SOCIAL he makes <a href="https://smvueno.github.io/j-mount/">J-MOUNT</a> (cloud drives in Finder), <a href="https://smvueno.github.io/j-fruits/">J-FRUITS</a> (a fruit merge game), <a href="https://smvueno.github.io/j-slime/">J-SLIME</a> (a slime pet for your Dock) and <a href="https://github.com/smvueno/j-telegram-bridge">J Telegram Bridge</a>. See <a href="https://smvueno.github.io/">everything he makes</a>.</p></details>
-  <details><summary>Is it safe? Where are my passwords?</summary><p>The app stores no passwords, cookies or message text. Your logins live in macOS's own web storage on your Mac. There is no server and no tracking, and you can read the source code.</p></details>
+  <details><summary>Is it safe? Where are my passwords?</summary><p>The app's own files hold no passwords or message text. Your logins stay in the web storage built into macOS, and the app sends nothing to a server of mine. You can read the source code.</p></details>
   <details><summary>Why does macOS warn me on first launch?</summary><p>The app is not signed with a paid Apple developer certificate. You allow it once under System Settings → Privacy &amp; Security → Open Anyway.</p></details>
   <details><summary>Does it work on Intel Macs or older macOS?</summary><p>Not at the moment. It needs an Apple-silicon Mac with macOS 15.6 or newer.</p></details>
 </section>
@@ -238,13 +258,14 @@ footer a{color:var(--mute)}
   <h2>More fun things from Jens</h2>
   <p class="sub">Small, free apps. Same family, each with its own personality.</p>
   <ul class="apps">
-    <li style="--dot:#2f6fe0"><a href="https://smvueno.github.io/j-mount/"><strong>J-MOUNT</strong><span>Cloud drives and servers right in Finder, from a light menu-bar app.</span></a></li>
-    <li style="--dot:#f2a516"><a href="https://smvueno.github.io/j-fruits/"><strong>J-FRUITS</strong><span>A fruit merge game where you drop or throw the fruit. Free in your browser, on phones too.</span></a></li>
-    <li style="--dot:#9b8cff"><a href="https://smvueno.github.io/j-slime/"><strong>J-SLIME</strong><span>A tiny slime pet that lives on your Mac Dock, squishes and dances to your music.</span></a></li>
-    <li style="--dot:#35d0a5"><a href="https://github.com/smvueno/j-telegram-bridge"><strong>J Telegram Bridge</strong><span>Use Claude Code on your own Linux server from Telegram.</span></a></li>
-    <li style="--dot:#ff5e5b"><a href="https://smvueno.github.io/"><strong>Jens Madsen</strong><span>See everything Jens makes.</span></a></li>
+    <li><a href="https://smvueno.github.io/j-mount/"><strong>J-MOUNT</strong><span>Cloud drives and servers right in Finder, from a light menu-bar app.</span></a></li>
+    <li><a href="https://smvueno.github.io/j-fruits/"><strong>J-FRUITS</strong><span>A fruit merge game where you drop or throw the fruit. Free in your browser, on phones too.</span></a></li>
+    <li><a href="https://smvueno.github.io/j-slime/"><strong>J-SLIME</strong><span>A tiny slime pet that lives on your Mac Dock, squishes and dances to your music.</span></a></li>
+    <li><a href="https://github.com/smvueno/j-telegram-bridge"><strong>J Telegram Bridge</strong><span>Use Claude Code on your own Linux server from Telegram.</span></a></li>
+    <li><a href="https://smvueno.github.io/"><strong>Jens Madsen</strong><span>See everything Jens makes.</span></a></li>
   </ul>
 </section>
+</main>
 
 <footer>
   <p>J-SOCIAL © 2026 Jens Madsen · <a href="https://github.com/smvueno/J-SOCIAL">GitHub</a> · <a href="https://github.com/smvueno/J-SOCIAL/blob/master/LICENSE">Licence</a> · <a href="https://ko-fi.com/jensmadsen">Ko-fi</a></p>
@@ -253,6 +274,10 @@ footer a{color:var(--mute)}
 
 </div>
 <script>
+var demo = document.getElementById('demo');
+var reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduceMotion) { demo.removeAttribute('autoplay'); demo.pause(); }
+else new IntersectionObserver(function (e) { if (e[0].isIntersecting) demo.play(); else demo.pause(); }).observe(demo);
 // Email links are put together here, in the browser, so bots that harvest addresses from page source find none.
 // Search engines and AI crawlers still read the whole page.
 document.querySelectorAll('[data-mail]').forEach(function (el) {

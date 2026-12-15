@@ -2,7 +2,7 @@
 
 All your Gmail, Instagram and WhatsApp accounts in one small native Mac app. Each account stays logged in on its own, with unread badges and notifications, and no browser tabs to juggle.
 
-Free. About 4 MB. No Electron, no tracking, no server: everything stays on your Mac.
+Free. About 4 MB. No Electron. The app has no tracking and sends nothing to a server of mine.
 
 **Website:** https://smvueno.github.io/J-SOCIAL/
 
@@ -24,9 +24,9 @@ Needs macOS 15.6 or newer on an Apple-silicon Mac.
 
 - **Many accounts, one window.** Several Gmail, Instagram and WhatsApp logins side by side, each in its own private profile. Any other website works as a Custom account.
 - **Unread at a glance.** A badge per account, a total on the Dock icon, and a notification with sound when something new arrives.
-- **Light on your Mac.** It uses the web engine already built into macOS. You choose per account whether it stays loaded, sleeps when idle, or only checks every few minutes.
-- **Reads without marking as read.** Background accounts are checked without opening your chats.
-- **Private by design.** Your logins stay in the system's own web storage. The app saves no passwords, cookies or message text, and you always log in yourself.
+- **No bundled browser.** It uses the web engine already built into macOS. You choose per account whether it stays loaded, sleeps when idle, or only checks every few minutes.
+- **Tries not to mark chats as read.** Background accounts are checked for new messages without opening your chats. This is best effort: a service can still mark a message as read.
+- **Private by design.** Your logins stay in the system's own web storage. The app's own files hold no passwords or message text, and you always log in yourself.
 - **Yours to change.** Each service is a small folder of settings and scripts, so you can adjust one or add your own without rebuilding the app.
 
 | Add an account | Settings |
