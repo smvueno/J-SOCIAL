@@ -7,12 +7,13 @@ Native macOS app (Swift Package, SwiftUI + AppKit + system WebKit) that keeps ma
 | Need | Read |
 |---|---|
 | Where code lives, what a change can break | [docs/MAP.md](docs/MAP.md) |
-| Mistakes already made here | [docs/LESSONS.md](docs/LESSONS.md) |
+| Mistakes already made here | `docs/LESSONS.md` (private repository only) |
 | How it works and why | [docs/architecture.md](docs/architecture.md) |
 | Project vocabulary | [CONTEXT.md](CONTEXT.md) |
 | Adding or changing a service | [docs/recipes.md](docs/recipes.md) |
 | Building, signing, launching | [docs/dev-signing.md](docs/dev-signing.md) |
-| Publishing a release | [docs/releasing.md](docs/releasing.md) |
+| The web page | `site/` (see [docs/releasing.md](docs/releasing.md#website)) |
+| Publishing a release, what is public | [docs/releasing.md](docs/releasing.md) |
 | Known limits, human-only checks | [docs/known-limitations.md](docs/known-limitations.md), [docs/manual-verification.md](docs/manual-verification.md) |
 | Colours and visual rules | [j-social-color-design-rules.md](j-social-color-design-rules.md) |
 
@@ -41,8 +42,12 @@ Part of every change, not a separate chore:
 
 - Moved, added or removed a file or folder: update `docs/MAP.md`. `check.sh` fails if a source folder is missing from it.
 - Changed behaviour a doc describes: fix that doc in the same commit.
-- Hit a surprise, a wrong assumption or a regression: add one line to `docs/LESSONS.md`. If a test can guard it, write the test and skip the lesson.
+- Hit a surprise, a wrong assumption or a regression: add one line to `docs/LESSONS.md` (private repository only). If a test can guard it, write the test and skip the lesson.
 - Found a doc that is wrong: fix or delete it. A stale doc is worse than none.
+
+## Public and private
+
+Work happens in a private repository. Only the files on the `ALLOW` list in `scripts/publish-public.sh` reach the public repository, after a leak gate, and `site/` becomes the web page. A new top-level file or doc stays private until it is added to `ALLOW`. A public doc must not link to a private one: the gate fails. Before a release, run `./scripts/publish-public.sh --dry-run <empty folder>`. Steps: [docs/releasing.md](docs/releasing.md).
 
 ## The owner
 

@@ -9,7 +9,8 @@ Sources/JSocial/      the app
 Tests/JSocialTests/   one test file per type under test
 scripts/              build, check, run, signing
 Resources/            app icon and entitlements for the bundle
-docs/                 this map, lessons, architecture, recipes, signing, releasing, screenshots, public web page (index.html)
+docs/                 this map, architecture, recipes, signing, releasing, decisions (adr/), README screenshots
+site/                 the public web page: index.html, its fonts and media, llms.txt
 ```
 
 ## Source folders
@@ -51,6 +52,7 @@ One folder per service. `recipe.json` declares the service; the scripts run insi
 | How a link is classified | Logins leaving the app, or outside links opening inside it | `ExternalLinkPolicyTests` |
 | File locations in `AppPaths` | Users' data appears lost | Never move without a migration |
 | Bundle id, signing, entitlements | WhatsApp pairing and saved logins | [dev-signing.md](dev-signing.md), `scripts/verify-dev-signing.sh` |
+| Moving or renaming a doc, a screenshot or a file in `site/` | Links in the README, the docs and the web page | The link check in the publish gate (`publish-public.sh --dry-run`) |
 
 ## Keeping changes from spreading
 
@@ -67,6 +69,6 @@ One folder per service. `recipe.json` declares the service; the scripts run insi
 | `scripts/run.sh` | Build the signed app and launch it. The only supported way to launch |
 | `scripts/bundle-macos.sh` | Build the signed app without launching |
 | `scripts/set-contact-email.sh` | Put the commercial-licence contact address (from an environment variable) on the web page and in the README |
-| `scripts/publish-public.sh` | Copy the current commit to the public repository as one commit. See [releasing.md](releasing.md) |
+| `scripts/publish-public.sh` | Private repository only. Export the public files, run the leak gate, publish the repository and the web page. See [releasing.md](releasing.md) |
 | `scripts/verify-dev-signing.sh`, `ensure-dev-signing-identity.sh`, `fix-webcrypto-keychain.sh` | Signing set-up and repair |
 | `scripts/generate-app-icon.sh`, `generate-simple-icons-index.sh` | Regenerate bundled assets |

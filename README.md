@@ -65,7 +65,7 @@ The legal text is in [LICENSE](LICENSE) (MIT with the Commons Clause).
 
 ## Support the project
 
-<img src="docs/screenshots/jens.png" width="96" align="left" alt="Jens Madsen">
+<img src="site/screenshots/jens.png" width="96" align="left" alt="Jens Madsen">
 
 Hi, I'm Jens. I'm a photographer with too many inboxes, and I built J-SOCIAL for myself, alone, in my spare time. Then I gave it away: no ads, no subscription, nothing sold about you.
 

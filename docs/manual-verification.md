@@ -1,6 +1,6 @@
 # Manual verification
 
-User-required checks. Cursor does not automate third-party login, QR pairing, 2FA, CAPTCHA, or notification permission dialogs.
+User-required checks. Agents do not automate third-party login, QR pairing, 2FA, CAPTCHA, or notification permission dialogs.
 
 ## Launch
 
@@ -12,7 +12,7 @@ User-required checks. Cursor does not automate third-party login, QR pairing, 2F
 3. Log in manually to Client A.
 4. Switch to Client B and log in to a different Instagram account.
 5. Switch back to Client A — login stays separate.
-6. Load WhatsApp Bookings and pair with QR.
+6. Add a WhatsApp account and pair it with QR.
 7. Restart the app — each login persists.
 
 ## Unread reliability (IG / WA / Gmail)

@@ -19,7 +19,7 @@ Site-specific behavior lives in local **recipe** folders (`recipe.json` + option
 
 ## Migration backlog
 
-Ordered work to reach this boundary (characterization first). Full text: [Rank migration backlog](../../.scratch/recipe-engine-boundary/issues/06-rank-migration-backlog.md).
+Ordered work to reach this boundary (characterization first).
 
 1. ~~P0 characterization tests~~
 2. ~~Generic `__jsocialReady`~~
@@ -31,5 +31,3 @@ Ordered work to reach this boundary (characterization first). Full text: [Rank m
 8. Optional later: HTML fixtures for adapter JS
 
 Agents must not send messages on WhatsApp or other services; human owns live send/receive checks.
-
-Wayfinding source: [Recipe vs engine boundary map](../../.scratch/recipe-engine-boundary/map.md).
