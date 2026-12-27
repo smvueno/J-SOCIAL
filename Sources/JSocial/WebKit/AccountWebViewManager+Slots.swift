@@ -18,9 +18,7 @@ extension AccountWebViewManager {
             )
             persistURL(for: accountID)
             removeSlot(accountID: accountID)
-            let message =
-                "\(account.shortLabel) content process crashed repeatedly. Switch to another tab, then reopen later."
-            lastErrorMessage = message
+            let message = "This page keeps crashing. Open another account, then try this one again in a couple of minutes."
             if accountID == activeAccountID {
                 loadState = .failed(message: message)
                 isContentRevealReady = true
@@ -29,12 +27,11 @@ extension AccountWebViewManager {
         }
         recent.append(now)
         recentWebContentRecoverTimes[accountID] = recent
-        let ephemeral = ephemeralAccountIDs.contains(accountID)
+        let ephemeral = slots[accountID]?.isEphemeral ?? false
         AccountWebViewManager.appendSharedDebugLog(
             "webcontent-recover \(account.shortLabel)\t\(account.recipeID)\t\(reason)"
         )
         persistURL(for: accountID)
-        lastErrorMessage = nil
         if accountID == activeAccountID {
             loadState = .loading
             isContentRevealReady = false
@@ -91,22 +88,18 @@ extension AccountWebViewManager {
         view.navigationDelegate = self
         view.uiDelegate = uiDelegate
         view.allowsBackForwardNavigationGestures = true
-        if #available(macOS 13.3, *) {
-            view.isInspectable = true
-        }
+        view.isInspectable = true
 
         let slot = WebViewSlot(
             accountID: account.id,
             webView: view,
             loadState: .loading,
             lastAccessedAt: Date(),
+            idleSince: Date(),
             isEphemeral: ephemeral,
             isContentRevealReady: false
         )
         slots[account.id] = slot
-        if ephemeral {
-            ephemeralAccountIDs.insert(account.id)
-        }
         coldLoadCount += 1
         // Only remount the on-screen host when *this* account is the one being shown.
         if account.id == activeAccountID {
@@ -125,13 +118,29 @@ extension AccountWebViewManager {
         if ignoreCache {
             request.cachePolicy = .reloadIgnoringLocalCacheData
         }
+        let history = savedPageHistory[account.id]
+        let restoresHistory = PageHistoryPolicy.restores(
+            savedURL: history?.url,
+            loadURL: url,
+            isEphemeral: ephemeral
+        )
+        if restoresHistory, ignoreCache {
+            freshReloadAfterRestore.insert(account.id)
+        }
+        let start: @MainActor () -> Void = {
+            guard restoresHistory, let history else {
+                view.load(request)
+                return
+            }
+            view.interactionState = history.state
+        }
         if recipe.prepareMediaCapture {
             Task { @MainActor in
                 await MediaDeviceAccess.prepareForWebCapture()
-                view.load(request)
+                start()
             }
         } else {
-            view.load(request)
+            start()
         }
 
         if account.id == activeAccountID {
@@ -157,15 +166,17 @@ extension AccountWebViewManager {
     func removeSlot(accountID: UUID) {
         cancelContentReveal(for: accountID)
         parkSettledAccountIDs.remove(accountID)
-        freezeLastURLAccountIDs.remove(accountID)
         pageEnergyGeneration.removeValue(forKey: accountID)
         pageEnergyDesiredAction.removeValue(forKey: accountID)
         loadWaitTokens.removeValue(forKey: accountID)
+        freshReloadAfterRestore.remove(accountID)
         if let continuation = loadContinuations.removeValue(forKey: accountID) {
             continuation.resume(returning: .unloaded)
         }
-        ephemeralAccountIDs.remove(accountID)
         guard let slot = slots.removeValue(forKey: accountID) else { return }
+        if !slot.isEphemeral {
+            savedPageHistory[accountID] = savedHistory(of: slot)
+        }
         if let hosted = slot.webView as? HostedWebView {
             hosted.isFocusAllowed = false
         }
@@ -185,13 +196,19 @@ extension AccountWebViewManager {
         applyFocusPolicy()
     }
 
+    private func savedHistory(of slot: WebViewSlot) -> SavedPageHistory? {
+        let view = slot.webView
+        guard PageHistoryPolicy.keeps(isEphemeral: slot.isEphemeral, canGoBack: view.canGoBack, url: view.url),
+              let url = view.url,
+              let state = view.interactionState else { return nil }
+        return SavedPageHistory(state: state, url: url)
+    }
+
     private func makeConfiguration(for recipe: Recipe) -> WKWebViewConfiguration {
         let configuration = WKWebViewConfiguration()
         configuration.preferences.setValue(true, forKey: "mediaDevicesEnabled")
-        if #available(macOS 14.0, *) {
-            // Detached warm tabs: throttle timers; full suspend would kill unread observers.
-            configuration.preferences.inactiveSchedulingPolicy = .throttle
-        }
+        // Detached warm tabs: throttle timers; full suspend would kill unread observers.
+        configuration.preferences.inactiveSchedulingPolicy = .throttle
         if recipe.preferredContentMode == .desktop {
             configuration.defaultWebpagePreferences.preferredContentMode = .desktop
         }

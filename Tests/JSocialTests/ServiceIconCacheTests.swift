@@ -6,7 +6,7 @@ import Testing
 struct ServiceIconCacheTests {
     @Test
     func writeAndReadRoundTrips() throws {
-        let slug = "jsocial-cache-test-\(UUID().uuidString.prefix(8))"
+        let slug = "jsocial_cache_test_\(UUID().uuidString.prefix(8))".lowercased()
         let payload = Data("<svg xmlns=\"http://www.w3.org/2000/svg\"/>".utf8)
         ServiceIconCache.writeSVG(payload, forSlug: slug)
         defer {
@@ -24,7 +24,7 @@ struct ServiceIconCacheTests {
 
     @Test
     func pngAndSvgLandInSeparateFiles() throws {
-        let slug = "jsocial-cache-test-\(UUID().uuidString.prefix(8))"
+        let slug = "jsocial_cache_test_\(UUID().uuidString.prefix(8))".lowercased()
         // Real PNG signature (8 bytes) so the magic-byte check passes.
         let pngHeader = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00])
         ServiceIconCache.writeSVG(Data("<svg/>".utf8), forSlug: slug)
@@ -39,7 +39,7 @@ struct ServiceIconCacheTests {
 
     @Test
     func bogusPngCacheIsRejected() throws {
-        let slug = "jsocial-cache-test-bogus-\(UUID().uuidString.prefix(8))"
+        let slug = "jsocial_cache_test_bogus_\(UUID().uuidString.prefix(8))".lowercased()
         ServiceIconCache.writePNG(Data("svg".utf8), forSlug: slug)
         defer {
             try? FileManager.default.removeItem(at: ServiceIconCache.pngURL(forSlug: slug)!)
@@ -49,7 +49,7 @@ struct ServiceIconCacheTests {
 
     @Test
     func bogusSvgCacheIsRejected() throws {
-        let slug = "jsocial-cache-test-bogus-\(UUID().uuidString.prefix(8))"
+        let slug = "jsocial_cache_test_bogus_\(UUID().uuidString.prefix(8))".lowercased()
         ServiceIconCache.writeSVG(Data("instagram".utf8), forSlug: slug)
         defer {
             try? FileManager.default.removeItem(at: ServiceIconCache.svgURL(forSlug: slug)!)

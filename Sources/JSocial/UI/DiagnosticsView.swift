@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// Debug helpers: warm slots, pin pressure, open log / recipes folder.
+/// Debug helpers: warm slots, always-warm count, open log / recipes folder.
 struct DiagnosticsView: View {
     var session: AppSession?
 
@@ -13,7 +13,7 @@ struct DiagnosticsView: View {
                         Text("\(session.webManager.warmSlotCount) / \(session.maxWarmSlots)")
                             .monospacedDigit()
                     }
-                    LabeledContent("Pinned") {
+                    LabeledContent(KeepAliveWording.name(.alwaysWarm)) {
                         Text("\(session.pinnedAccountCount)")
                             .monospacedDigit()
                     }
@@ -61,7 +61,7 @@ struct DiagnosticsView: View {
                 Button("Re-fetch profile pictures") {
                     Task { await session?.refetchAllProfilePictures() }
                 }
-                Text("Unread adapters log counts/ids here (sender, preview, and DOM dumps are redacted by default). Site redesigns may need recipe `unread.js` updates.")
+                Text("The log holds unread counts, notification decisions, web page events and profile picture fetches, by account name. It never holds senders or message text. If a site redesign breaks counts, the recipe’s `unread.js` needs an update.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -105,7 +105,7 @@ struct DiagnosticsView: View {
         case .warm: lifeLabel = "warm"
         case .cold: lifeLabel = "cold"
         }
-        var parts = [lifeLabel, account.keepAlivePolicy.shortLabel]
+        var parts = [lifeLabel, KeepAliveWording.name(account.keepAlivePolicy)]
         if account.isMuted { parts.append("muted") }
         let unread = session.unread.count(for: account.id)
         if unread > 0 { parts.append("unread=\(unread)") }

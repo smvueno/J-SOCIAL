@@ -8,7 +8,7 @@ struct UnreadCoordinatorTests {
     @Test
     func rejectsNegativeValues() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         let unread = UnreadCoordinator(accountStore: store)
         let id = store.accounts[0].id
 
@@ -19,7 +19,7 @@ struct UnreadCoordinatorTests {
     @Test
     func globalTotal() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         let unread = UnreadCoordinator(accountStore: store)
         let a = store.accounts.first { $0.shortLabel == "Client A" }!.id
         let b = store.accounts.first { $0.shortLabel == "Client B" }!.id
@@ -35,7 +35,7 @@ struct UnreadCoordinatorTests {
     @Test
     func applyProbeUpdatesCount() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = true
         try store.update(account)
@@ -54,7 +54,7 @@ struct UnreadCoordinatorTests {
     @Test
     func syncSkipsStoreWriteWhenUnchanged() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         let unread = UnreadCoordinator(accountStore: store)
         let id = store.accounts[0].id
 
@@ -75,7 +75,7 @@ struct UnreadCoordinatorTests {
     @Test
     func applyProbeIgnoresNilSnapshot() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         let unread = UnreadCoordinator(accountStore: store)
         let id = store.accounts[0].id
         #expect(unread.setCount(3, for: id))
@@ -87,7 +87,7 @@ struct UnreadCoordinatorTests {
     @Test
     func emptyActivityKeyWithUnreadUsesCountPath() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = true
         try store.update(account)
@@ -109,7 +109,7 @@ struct UnreadCoordinatorTests {
     @Test
     func activityMapSeedsWithoutBlockingLaterLines() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = true
         try store.update(account)
@@ -136,7 +136,7 @@ struct UnreadCoordinatorTests {
     @Test
     func omittedActivityKeyAllowsCountIncrease() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = true
         try store.update(account)
@@ -166,7 +166,7 @@ struct UnreadCoordinatorTests {
     @Test
     func restartWithPersistedActivityBaselineDoesNotBanner() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         account.unreadCount = 1
@@ -186,7 +186,7 @@ struct UnreadCoordinatorTests {
     @Test
     func restartWithPersistedCountBaselineDoesNotBanner() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         account.unreadCount = 3
@@ -204,7 +204,7 @@ struct UnreadCoordinatorTests {
     @Test
     func untrustedZeroKeepsBadgeAndActivityBaseline() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -227,7 +227,7 @@ struct UnreadCoordinatorTests {
     @Test
     func trustedEmptyActivityClearsBadge() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -248,7 +248,7 @@ struct UnreadCoordinatorTests {
     @Test
     func trustedZeroThenNewActivityBanners() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -275,7 +275,7 @@ struct UnreadCoordinatorTests {
     @Test
     func coldFirstActivityStillSeedsSilently() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -294,7 +294,7 @@ struct UnreadCoordinatorTests {
     @Test
     func countThenActivityDoesNotDoubleBanner() async throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -333,7 +333,7 @@ struct UnreadCoordinatorTests {
     @Test
     func weakCountUpFiresAfterAwaitWhenNoActivity() async throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -355,7 +355,7 @@ struct UnreadCoordinatorTests {
     @Test
     func incompleteActivityAfterCountUpStillBanners() async throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -390,7 +390,7 @@ struct UnreadCoordinatorTests {
     @Test
     func countUpSameActivityLinesStillBanners() async throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -415,7 +415,7 @@ struct UnreadCoordinatorTests {
     @Test
     func weakCountUpStillBannersWithoutActivityMap() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -428,7 +428,7 @@ struct UnreadCoordinatorTests {
     @Test
     func secondSelfMailWithNewThreadIdNotifies() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -460,7 +460,7 @@ struct UnreadCoordinatorTests {
     @Test
     func partialThenFullInboxMapDoesNotRenotify() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -492,7 +492,7 @@ struct UnreadCoordinatorTests {
     @Test
     func truncatedBaselineExpansionDoesNotRenotify() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         try store.update(account)
@@ -539,7 +539,7 @@ struct UnreadCoordinatorTests {
 
     private func makeFixture(legacyKey: String? = nil) throws -> Fixture {
         let dir = try TestSupport.temporaryDirectory()
-        let store = try AccountStore(fileURL: dir.appendingPathComponent("accounts.json"))
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: dir.appendingPathComponent("accounts.json"))
         var account = store.accounts[0]
         account.isMuted = false
         account.notifiedActivityKey = legacyKey
@@ -666,6 +666,161 @@ struct UnreadCoordinatorTests {
 
         probe(unread, f.id, count: 2, key: "Ada=Hi\nBob=Yo")
         #expect(unread.bannersEnqueued == 0)
+    }
+
+    // MARK: Each message is announced once
+
+    /// Seen live: a title-only count banner, then after a restart the first chat list
+    /// for the same message bannered again.
+    @Test
+    func countOnlyBannerThenListAfterRestartDoesNotBannerAgain() async throws {
+        let f = try makeFixture()
+        let first = f.restart()
+        first.weakCountAwaitNanoseconds = 0
+        probe(first, f.id, count: 1, key: "Ada=Hi")
+        first.applyProbe(UnreadSnapshot(count: 0, activityKey: ""), for: f.id)
+
+        first.applyProbe(UnreadSnapshot(count: 1), for: f.id)
+        await first.flushPendingWeakNotifiesForTesting()
+        #expect(first.bannersEnqueued == 1)
+
+        let second = f.restart()
+        probe(second, f.id, count: 1, key: "Cara=Hey")
+        #expect(second.bannersEnqueued == 0)
+    }
+
+    @Test
+    func countOnlyBannerThenLateListDoesNotBannerAgain() async throws {
+        let f = try makeFixture()
+        let unread = f.restart()
+        unread.weakCountAwaitNanoseconds = 0
+        probe(unread, f.id, count: 1, key: "Ada=Hi")
+
+        unread.applyProbe(UnreadSnapshot(count: 2), for: f.id)
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 1)
+
+        probe(unread, f.id, count: 2, key: "Cara=Hey\nAda=Hi")
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 1)
+
+        probe(unread, f.id, count: 3, key: "Dan=New\nCara=Hey\nAda=Hi")
+        #expect(unread.bannersEnqueued == 2)
+    }
+
+    @Test
+    func countOnlyBannerThenListWithMoreUnreadBannersOnce() async throws {
+        let f = try makeFixture()
+        let unread = f.restart()
+        unread.weakCountAwaitNanoseconds = 0
+        probe(unread, f.id, count: 1, key: "Ada=Hi")
+        unread.applyProbe(UnreadSnapshot(count: 0, activityKey: ""), for: f.id)
+
+        unread.applyProbe(UnreadSnapshot(count: 1), for: f.id)
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 1)
+
+        probe(unread, f.id, count: 2, key: "Dan=Later\nCara=Hey")
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 2)
+    }
+
+    @Test
+    func rowScrollingOutAndBackDoesNotBanner() async throws {
+        let f = try makeFixture()
+        let unread = f.restart()
+        unread.weakCountAwaitNanoseconds = 0
+        probe(unread, f.id, count: 2, key: "Ada=Hi\nBob=Yo")
+        probe(unread, f.id, count: 1, key: "Bob=Yo")
+        probe(unread, f.id, count: 2, key: "Ada=Hi\nBob=Yo")
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 0)
+    }
+
+    @Test
+    func rowComingBackAfterRestartDoesNotBanner() async throws {
+        let f = try makeFixture()
+        let first = f.restart()
+        probe(first, f.id, count: 2, key: "Ada=Hi\nBob=Yo")
+        probe(first, f.id, count: 1, key: "Bob=Yo")
+
+        let second = f.restart()
+        second.weakCountAwaitNanoseconds = 0
+        probe(second, f.id, count: 2, key: "Ada=Hi\nBob=Yo")
+        await second.flushPendingWeakNotifiesForTesting()
+        #expect(second.bannersEnqueued == 0)
+    }
+
+    /// The first look at a list the probe never saw is new to it; going back and
+    /// forth afterwards is not.
+    @Test
+    func listSwitchingBackAndForthBannersOnlyOnce() async throws {
+        let f = try makeFixture()
+        let unread = f.restart()
+        unread.weakCountAwaitNanoseconds = 0
+        let inbox = "tid1\tAda=Invoice — due\ntid2\tBob=Lunch — today"
+        let other = "tid7\tShop=Sale — now\ntid8\tNews=Weekly — read"
+        probe(unread, f.id, count: 2, key: inbox)
+        probe(unread, f.id, count: 2, key: other)
+        #expect(unread.bannersEnqueued == 1)
+        probe(unread, f.id, count: 2, key: inbox)
+        probe(unread, f.id, count: 2, key: other)
+        probe(unread, f.id, count: 1, key: "tid2\tBob=Lunch — today")
+        probe(unread, f.id, count: 2, key: inbox)
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 1)
+    }
+
+    @Test
+    func sameChatWithNewMessageStillBanners() throws {
+        let f = try makeFixture()
+        let unread = f.restart()
+        probe(unread, f.id, count: 1, key: "Ada=Hi")
+        probe(unread, f.id, count: 0, key: "")
+        probe(unread, f.id, count: 1, key: "Bob=Yo")
+        #expect(unread.bannersEnqueued == 1)
+        probe(unread, f.id, count: 2, key: "Ada=Are you there?\nBob=Yo")
+        #expect(unread.bannersEnqueued == 2)
+    }
+
+    /// Accepted limit: until the account reaches zero unread, a line already seen is
+    /// not news, so the identical text sent again by the same chat stays silent.
+    @Test
+    func partlyReadChatReturningWithSameTextIsSilent() async throws {
+        let f = try makeFixture()
+        let unread = f.restart()
+        unread.weakCountAwaitNanoseconds = 0
+        probe(unread, f.id, count: 2, key: "Ada=ok\nBob=Yo")
+        probe(unread, f.id, count: 1, key: "Bob=Yo")
+        probe(unread, f.id, count: 2, key: "Ada=ok\nBob=Yo")
+        await unread.flushPendingWeakNotifiesForTesting()
+        #expect(unread.bannersEnqueued == 0)
+    }
+
+    @Test
+    func savedBaselineFromBeforeRecentMemoryStillLoads() throws {
+        let f = try makeFixture()
+        var account = try #require(f.store.account(id: f.id))
+        account.notifiedUnreadCount = 2
+        account.unreadCount = 2
+        account.notifiedActivityKey = ActivityFingerprint(
+            activityKey: "Ada=Hi\nBob=Yo",
+            salt: account.profileID.uuidString
+        ).stored
+        try f.store.update(account)
+        let text = try f.fileText
+        #expect(!text.contains("recentActivityKey"))
+        #expect(!text.contains("countOnlyNotified"))
+
+        let reloaded = try AccountStore(
+            fileURL: f.dir.appendingPathComponent("accounts.json"),
+            fileManager: TestSupport.IsolatedAppSupportFileManager(root: f.dir)
+        )
+        let unread = UnreadCoordinator(accountStore: reloaded)
+        probe(unread, f.id, count: 2, key: "Ada=Hi\nBob=Yo")
+        #expect(unread.bannersEnqueued == 0)
+        probe(unread, f.id, count: 3, key: "Cara=Hey\nAda=Hi\nBob=Yo")
+        #expect(unread.bannersEnqueued == 1)
     }
 
     @Test

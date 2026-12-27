@@ -12,7 +12,6 @@ final class AppSession {
     let unread: UnreadCoordinator
     let dockBadge: DockBadgeCoordinator
     let notifications: NotificationCoordinator
-    let cpuDebug: CPUDebugTelemetry
     var selectedAccountID: UUID?
     /// Used for every `AccountIconStore` call (tests pass an isolated one).
     private let fileManager: FileManager
@@ -39,7 +38,6 @@ final class AppSession {
         let warm = StartupWarmCoordinator(accountStore: accountStore, webManager: manager)
         self.startupWarm = warm
         self.warmUnread = WarmUnreadTicker(accountStore: accountStore, webManager: manager)
-        self.cpuDebug = CPUDebugTelemetry(accountStore: accountStore, webManager: manager)
         self.selectedAccountID = accountStore.orderedAccounts().first?.id
 
         // Pre-fetch and render every recipe's Simple Icons logo so users see
@@ -80,26 +78,16 @@ final class AppSession {
             scheduledChecks.start()
             startupWarm.start()
             warmUnread.start()
-            #if DEBUG
-            cpuDebug.start()
-            #endif
-        }
-
-        // Test hook: touch `refetch-profiles.flag` under App Support → dump+capture once.
-        if startsBackgroundWork, Self.consumeRefetchProfilesFlag() {
-            Task { [weak self] in
-                try? await Task.sleep(nanoseconds: 8_000_000_000)
-                await self?.refetchAllProfilePictures()
-            }
         }
     }
 
-    private static func consumeRefetchProfilesFlag() -> Bool {
-        guard let dir = try? AppPaths.applicationSupportDirectory() else { return false }
-        let flag = dir.appendingPathComponent("refetch-profiles.flag", isDirectory: false)
-        guard FileManager.default.fileExists(atPath: flag.path) else { return false }
-        try? FileManager.default.removeItem(at: flag)
-        return true
+    /// Shown once after launch when the accounts file could not be read in full.
+    var accountsLoadIssue: AccountsLoadIssue? {
+        accountStore.loadIssue
+    }
+
+    func acknowledgeAccountsLoadIssue() {
+        accountStore.clearLoadIssue()
     }
 
     var selectedAccount: Account? {
@@ -123,6 +111,63 @@ final class AppSession {
         webManager.resetToStartPage(for: accountID)
     }
 
+    // MARK: Menu commands and toolbar
+
+    /// Set by File → New Account and kept until a main window takes it, so a window opened
+    /// by the same command still shows the Add Account sheet.
+    private(set) var isNewAccountRequested = false
+
+    func requestNewAccount() {
+        isNewAccountRequested = true
+    }
+
+    /// Clears the request; true when there was one.
+    func takeNewAccountRequest() -> Bool {
+        defer { isNewAccountRequested = false }
+        return isNewAccountRequested
+    }
+
+    var commandAvailability: AppCommandAvailability {
+        AppCommandAvailability(hasSelection: selectedAccount != nil, pageCanGoBack: webManager.canGoBack)
+    }
+
+    func reloadSelectedPage() {
+        guard let id = selectedAccountID, commandAvailability.canReload else { return }
+        switch AppCommandPolicy.reloadAction(
+            loadState: webManager.loadState,
+            pageIsOpen: webManager.activeAccountID != nil
+        ) {
+        case .retry: webManager.retry()
+        case .reload: webManager.reload()
+        case .reopen: webManager.select(accountID: id)
+        }
+    }
+
+    func goBack() {
+        guard commandAvailability.canGoBack else { return }
+        webManager.goBack()
+    }
+
+    func goToStartPage() {
+        guard let id = selectedAccountID, commandAvailability.canGoToStartPage else { return }
+        resetToStartPage(id)
+    }
+
+    /// Unloads the page on screen to free memory; the account stays selected and
+    /// opens again on Reload Page or a click on it.
+    func closeCurrentPage() {
+        guard selectedAccountID != nil else { return }
+        webManager.clearCurrentView()
+    }
+
+    /// ⌘1 … ⌘9: the account at that position in the top bar.
+    func selectAccount(number: Int) {
+        guard let account = AppCommandPolicy.item(number: number, in: accountStore.orderedAccounts()) else {
+            return
+        }
+        select(account.id)
+    }
+
     func refreshDockBadge() {
         dockBadge.update(total: unread.globalTotal())
     }
@@ -138,16 +183,12 @@ final class AppSession {
         scheduledChecks.pause()
         startupWarm.pause()
         warmUnread.pause()
-        cpuDebug.stop()
     }
 
     func resumeBackgroundWork() {
         scheduledChecks.resume()
         startupWarm.resume()
         warmUnread.resume()
-        #if DEBUG
-        cpuDebug.start()
-        #endif
     }
 
     func refreshAccounts() {
@@ -209,6 +250,7 @@ final class AppSession {
         else {
             throw AccountStoreError.invalidDraft
         }
+        let previous = account
         let previousSource = account.iconSource
         account.shortLabel = draft.trimmedShortLabel
         account.defaultURL = url
@@ -225,16 +267,27 @@ final class AppSession {
         account.recipeID = draft.recipeID
         account.groupID = RecipeCatalog.shared.recipe(id: draft.recipeID).groupId
         try accountStore.update(account)
+        webManager.applyAccountEdit(from: previous, to: account)
         try applyIconFiles(from: draft, accountID: id, previousSource: previousSource)
         scheduledChecks.syncSchedule()
         refreshDockBadge()
     }
 
     func removeAccount(id: UUID) throws {
+        let profileID = accountStore.account(id: id)?.profileID
         try accountStore.delete(id: id)
         webManager.removeAccount(id)
         unread.removeAccount(id)
         refreshAccounts()
+        guard let profileID else { return }
+        // A later main-actor turn, so the torn-down web view has let go of the profile.
+        let profiles = webManager.profileStore
+        let store = accountStore
+        Task {
+            await profiles.deleteProfile(profileID) {
+                store.accounts.contains { $0.profileID == profileID }
+            }
+        }
     }
 
     private func markSelected(_ accountID: UUID) {
@@ -280,13 +333,11 @@ final class AppSession {
         let label = accountStore.account(id: accountID)?.shortLabel ?? accountID.uuidString
         let recipeID = accountStore.account(id: accountID)?.recipeID ?? ""
         let recipeMin = RecipeCatalog.shared.recipe(id: recipeID).minProfilePictureBytes
-        guard ProfilePictureAcceptPolicy.shouldAccept(
+        if let reason = ProfilePictureAcceptPolicy.sizeRejectionReason(
             byteCount: data.count,
             recipeMinBytes: recipeMin
-        ) else {
-            AccountWebViewManager.appendSharedDebugLog(
-                "profile-save \(label)\tskip bytes=\(data.count) min=\(recipeMin.map(String.init) ?? "global")"
-            )
+        ) {
+            webManager.rejectProfilePicture(for: accountID, reason: reason, byteCount: data.count)
             return
         }
         guard let _ = try? AccountIconStore.importImage(

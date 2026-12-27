@@ -23,19 +23,15 @@ struct ExternalLinkPolicyTests {
     private func decide(
         _ url: String,
         account: Account,
-        isNewWindow: Bool = false,
         navigationType: ExternalLinkPolicy.NavigationKind = .linkActivated,
         targetsSubframe: Bool = false,
-        isUserInitiated: Bool = false,
         recipeSuffixes: [String] = []
     ) -> ExternalLinkDecision {
         ExternalLinkPolicy.decision(
             for: URL(string: url)!,
             account: account,
-            isNewWindow: isNewWindow,
             navigationType: navigationType,
             targetsSubframe: targetsSubframe,
-            isUserInitiated: isUserInitiated,
             recipeHostSuffixes: recipeSuffixes
         )
     }
@@ -243,23 +239,9 @@ struct ExternalLinkPolicyTests {
         )
         #expect(
             ExternalLinkPolicy.offAllowlistDecision(
-                navigationType: .other,
-                isNewWindow: true,
-                isUserInitiated: true
-            ) == .allowInApp
-        )
-        #expect(
-            ExternalLinkPolicy.offAllowlistDecision(
                 navigationType: .linkActivated,
                 targetsSubframe: true
             ) == .allowInApp
-        )
-        // target=_blank link click still counts as linkActivated → external.
-        #expect(
-            ExternalLinkPolicy.offAllowlistDecision(
-                navigationType: .linkActivated,
-                isNewWindow: true
-            ) == .openExternally
         )
     }
 
@@ -271,7 +253,6 @@ struct ExternalLinkPolicyTests {
         // Form posts / redirects / SSO stay in-app (login safety).
         #expect(decide(off, account: acct, navigationType: .formSubmitted) == .allowInApp)
         #expect(decide(off, account: acct, navigationType: .other) == .allowInApp)
-        #expect(decide(off, account: acct, isNewWindow: true, navigationType: .other) == .allowInApp)
         #expect(
             decide(
                 "https://www.google.com/",
@@ -291,8 +272,7 @@ struct ExternalLinkPolicyTests {
             decide(
                 "https://l.instagram.com/?u=https%3A%2F%2Fexample.com",
                 account: account(url: "https://www.instagram.com/direct/inbox/", openExternal: true),
-                navigationType: .other,
-                isUserInitiated: true
+                navigationType: .other
             ) == .allowInApp
         )
     }
@@ -307,16 +287,13 @@ struct ExternalLinkPolicyTests {
             decide(
                 inbox,
                 account: acct,
-                isNewWindow: true,
-                navigationType: .other,
-                isUserInitiated: true
+                navigationType: .other
             ) == .allowInApp
         )
         #expect(
             decide(
                 inbox,
                 account: acct,
-                isNewWindow: true,
                 navigationType: .linkActivated
             ) == .allowInApp
         )
@@ -346,7 +323,6 @@ struct ExternalLinkPolicyTests {
             decide(
                 "https://mail.google.com/mail/u/0/#inbox",
                 account: acct,
-                isNewWindow: true,
                 navigationType: .other
             ) == .allowInApp
         )
@@ -360,18 +336,7 @@ struct ExternalLinkPolicyTests {
             decide(
                 "https://www.google.com/AccountChooser",
                 account: acct,
-                isNewWindow: true,
-                navigationType: .other,
-                isUserInitiated: true
-            ) == .allowInApp
-        )
-        #expect(
-            decide(
-                "https://www.google.com/AccountChooser",
-                account: acct,
-                isNewWindow: false,
-                navigationType: .other,
-                isUserInitiated: true
+                navigationType: .other
             ) == .allowInApp
         )
     }

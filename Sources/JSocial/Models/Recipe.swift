@@ -52,7 +52,6 @@ struct RecipeLifecycleDefaults: Codable, Equatable, Sendable, Hashable {
 }
 
 struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
-    var schemaVersion: Int
     var id: String
     var displayName: String
     var groupId: String
@@ -61,6 +60,9 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
     var customUserAgent: String?
     var preferredContentMode: RecipeContentMode
     var prepareMediaCapture: Bool
+    /// When true, the page itself (main frame or same site) gets camera and microphone
+    /// without the app asking each time. Default false: Custom and users' own recipes ask.
+    var allowsMediaCaptureWithoutAsking: Bool
     var hideWebAuthn: Bool
     var rejectHostSuffixes: [String]
     var openExternalLinks: Bool
@@ -79,13 +81,12 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
     /// instead of Resume URL (`lastURL`). Opt out for sites that must probe in place.
     var unreadCheckUsesStartURL: Bool
     /// When set, leaving an account applies recipe leave mode (`visibility` /
-    /// `stay` / `navigateToList` / `none`). Missing / nil = off.
+    /// `stay` / `none`). Missing / nil = off.
     var leaveOpenConversation: LeaveOpenConversationConfig?
     var unread: UnreadRecipe
     var defaults: RecipeLifecycleDefaults
 
     init(
-        schemaVersion: Int = 1,
         id: String,
         displayName: String,
         groupId: String,
@@ -94,6 +95,7 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
         customUserAgent: String? = nil,
         preferredContentMode: RecipeContentMode = .mobile,
         prepareMediaCapture: Bool = false,
+        allowsMediaCaptureWithoutAsking: Bool = false,
         hideWebAuthn: Bool = true,
         rejectHostSuffixes: [String] = [],
         openExternalLinks: Bool = true,
@@ -108,7 +110,6 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
         unread: UnreadRecipe = UnreadRecipe(),
         defaults: RecipeLifecycleDefaults = RecipeLifecycleDefaults()
     ) {
-        self.schemaVersion = schemaVersion
         self.id = id
         self.displayName = displayName
         self.groupId = groupId
@@ -117,6 +118,7 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
         self.customUserAgent = customUserAgent
         self.preferredContentMode = preferredContentMode
         self.prepareMediaCapture = prepareMediaCapture
+        self.allowsMediaCaptureWithoutAsking = allowsMediaCaptureWithoutAsking
         self.hideWebAuthn = hideWebAuthn
         self.rejectHostSuffixes = rejectHostSuffixes
         self.openExternalLinks = openExternalLinks
@@ -134,15 +136,18 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         id = try c.decode(String.self, forKey: .id)
         displayName = try c.decode(String.self, forKey: .displayName)
-        groupId = try c.decodeIfPresent(String.self, forKey: .groupId) ?? AccountGroup.customID
+        groupId = try c.decodeIfPresent(String.self, forKey: .groupId) ?? "custom"
         startURL = try c.decode(URL.self, forKey: .startURL)
         userAgent = try c.decodeIfPresent(RecipeUserAgentKind.self, forKey: .userAgent) ?? .safari
         customUserAgent = try c.decodeIfPresent(String.self, forKey: .customUserAgent)
         preferredContentMode = try c.decodeIfPresent(RecipeContentMode.self, forKey: .preferredContentMode) ?? .mobile
         prepareMediaCapture = try c.decodeIfPresent(Bool.self, forKey: .prepareMediaCapture) ?? false
+        allowsMediaCaptureWithoutAsking = try c.decodeIfPresent(
+            Bool.self,
+            forKey: .allowsMediaCaptureWithoutAsking
+        ) ?? false
         hideWebAuthn = try c.decodeIfPresent(Bool.self, forKey: .hideWebAuthn) ?? true
         rejectHostSuffixes = try c.decodeIfPresent([String].self, forKey: .rejectHostSuffixes) ?? []
         openExternalLinks = try c.decodeIfPresent(Bool.self, forKey: .openExternalLinks) ?? true
@@ -162,91 +167,20 @@ struct Recipe: Codable, Equatable, Sendable, Identifiable, Hashable {
             ?? RecipeLifecycleDefaults()
     }
 
-    /// In-process defaults when bundle JSON is missing (tests / broken resource copy).
-    static let factoryDefaults: [Recipe] = [
-        Recipe(
-            id: RecipeID.instagram,
-            displayName: "Instagram",
-            groupId: AccountGroup.instagramID,
-            startURL: URL(string: "https://www.instagram.com/direct/inbox/")!,
-            userAgent: .safari,
-            iconSymbol: "camera.fill",
-            monogram: "IG",
-            iconSlug: "instagram",
-            profilePicture: true,
-            leaveOpenConversation: LeaveOpenConversationConfig(mode: .stay),
-            unread: UnreadRecipe(titleRegex: #"^\((\d+)\)"#),
-            defaults: RecipeLifecycleDefaults(
-                keepAlive: .smartWarm,
-                checkIntervalSeconds: 300,
-                idleCoolSeconds: 1_800
-            )
-        ),
-        Recipe(
-            id: RecipeID.whatsApp,
-            displayName: "WhatsApp",
-            groupId: AccountGroup.messagesID,
-            startURL: URL(string: "https://web.whatsapp.com/")!,
-            userAgent: .chrome,
-            preferredContentMode: .desktop,
-            prepareMediaCapture: true,
-            iconSymbol: "message.fill",
-            monogram: "WA",
-            iconSlug: "whatsapp",
-            profilePicture: true,
-            leaveOpenConversation: LeaveOpenConversationConfig(mode: .visibility),
-            unread: UnreadRecipe(
-                titleRegex: #"^\((\d+)\)"#,
-                selectors: [
-                    "span[aria-label*='unread message']",
-                    "[data-testid='icon-unread-count']",
-                ]
-            ),
-            defaults: RecipeLifecycleDefaults(
-                keepAlive: .smartWarm,
-                checkIntervalSeconds: 300,
-                idleCoolSeconds: 1_800
-            )
-        ),
-        Recipe(
-            id: RecipeID.gmail,
-            displayName: "Gmail",
-            groupId: AccountGroup.googleID,
-            startURL: URL(string: "https://mail.google.com/mail/")!,
-            userAgent: .safari,
-            preferredContentMode: .desktop,
-            hideWebAuthn: true,
-            rejectHostSuffixes: ["workspace.google.com"],
-            allowedHostSuffixes: ["accounts.google.com", "myaccount.google.com"],
-            iconSymbol: "envelope.fill",
-            monogram: "GM",
-            iconSlug: "gmail",
-            profilePicture: true,
-            minProfilePictureBytes: 8_000,
-            unread: UnreadRecipe(),
-            defaults: RecipeLifecycleDefaults(
-                keepAlive: .scheduledCheck,
-                checkIntervalSeconds: 600,
-                idleCoolSeconds: 1_800
-            )
-        ),
-        Recipe(
-            id: RecipeID.custom,
-            displayName: "Custom",
-            groupId: AccountGroup.customID,
-            startURL: URL(string: "https://example.com/")!,
-            userAgent: .chrome,
-            iconSymbol: "globe",
-            monogram: "CU",
-            defaults: RecipeLifecycleDefaults(
-                keepAlive: .smartWarm,
-                checkIntervalSeconds: 300,
-                idleCoolSeconds: 1_800
-            )
-        ),
-    ]
-
-    static var fallbackCustom: Recipe {
-        factoryDefaults.first { $0.id == RecipeID.custom }!
-    }
+    /// Used for unknown recipe ids, and the only recipe when the resource bundle is missing.
+    /// Must match `Resources/Recipes/custom/recipe.json`.
+    static let fallbackCustom = Recipe(
+        id: RecipeID.custom,
+        displayName: "Custom",
+        groupId: "custom",
+        startURL: URL(string: "https://example.com/")!,
+        userAgent: .chrome,
+        iconSymbol: "globe",
+        monogram: "CU",
+        defaults: RecipeLifecycleDefaults(
+            keepAlive: .smartWarm,
+            checkIntervalSeconds: 300,
+            idleCoolSeconds: 1_800
+        )
+    )
 }

@@ -5,7 +5,7 @@ import PackageDescription
 let package = Package(
     name: "JSocial",
     platforms: [
-        .macOS(.v15)
+        .macOS("15.6")
     ],
     targets: [
         .executableTarget(

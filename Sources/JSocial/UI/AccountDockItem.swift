@@ -51,7 +51,7 @@ struct AccountDockItem: View {
         }
         .buttonStyle(.plain)
         .contextMenu {
-            Button(isPinned ? "Unpin" : "Pin for instant alerts") {
+            Button(KeepAliveWording.toggleAction(isAlwaysWarm: isPinned)) {
                 onTogglePin()
             }
 
@@ -62,7 +62,7 @@ struct AccountDockItem: View {
             Divider()
 
             Button("Edit Account…") { onEdit() }
-            Button("Reset to start page") { onReset() }
+            Button("Go to Start Page") { onReset() }
 
             Divider()
             Button("Remove Account…", role: .destructive) { onDelete() }
@@ -83,11 +83,11 @@ struct AccountDockItem: View {
                 .offset(x: -iconSize / 2, y: -iconSize / 2)
 
             if isPinned {
-                Image(systemName: "pin.fill")
+                Image(systemName: "flame.fill")
                     .font(.system(size: 7, weight: .bold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(BrandColor.orange)
                     .offset(x: iconSize / 2 - 1, y: iconSize / 2 - 1)
-                    .help("Pinned — always stays loaded")
+                    .help(KeepAliveWording.name(.alwaysWarm))
             }
         }
     }
@@ -112,42 +112,40 @@ struct AccountDockItem: View {
             EmptyView()
         case .warm:
             Circle()
-                .fill(Color.blue.opacity(0.85))
+                .fill(BrandColor.lime)
                 .frame(width: statusDotSize, height: statusDotSize)
-                .help("Warm — switches back instantly")
+                .help("Loaded — switches back instantly")
         case .cold:
             Circle()
                 .fill(Color.primary.opacity(0.28))
                 .frame(width: statusDotSize, height: statusDotSize)
-                .help("Cold — reloads when opened")
+                .help("Asleep — loads when opened")
         }
     }
 
     private var lifecycleLabel: String {
         switch lifecycleState {
-        case .active: "active"
-        case .warm: "warm"
-        case .cold: "cold"
+        case .active: "open"
+        case .warm: "loaded"
+        case .cold: "asleep"
         }
     }
 
     private var helpText: String {
         var parts = [account.title()]
         if unreadCount > 0 { parts.append("\(unreadCount) unread") }
-        if isPinned { parts.append("pinned") }
         if account.isMuted { parts.append("muted") }
         parts.append(lifecycleLabel)
-        parts.append(account.keepAlivePolicy.shortLabel)
+        parts.append(KeepAliveWording.name(account.keepAlivePolicy))
         return parts.joined(separator: " · ")
     }
 
     private var accessibilityValue: String {
         var parts: [String] = []
         if unreadCount > 0 { parts.append("\(unreadCount) unread") }
-        if isPinned { parts.append("pinned") }
         if account.isMuted { parts.append("muted") }
         parts.append(lifecycleLabel)
-        parts.append(account.keepAlivePolicy.shortLabel)
+        parts.append(KeepAliveWording.name(account.keepAlivePolicy))
         if isSelected { parts.insert("selected", at: 0) }
         return parts.joined(separator: ", ")
     }

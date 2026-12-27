@@ -28,7 +28,7 @@ struct ServiceIconFetcherTests {
             recipeID: RecipeID.instagram,
             shortLabel: "T",
             defaultURL: URL(string: "https://example.com")!,
-            iconSlug: "jsocial-renderer-failure-test-slug"
+            iconSlug: "jsocial_renderer_failure_test_slug"
         )
         // Renderer always fails — simulates a broken WKWebView install or render crash.
         let fetcher = ServiceIconFetcher(

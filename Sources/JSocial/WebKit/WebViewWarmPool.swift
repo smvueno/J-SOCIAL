@@ -5,16 +5,18 @@ enum WebViewWarmPool {
     static let defaultCapacity = 4
 
     /// Capacity applies to non-`alwaysWarm` slots only. Pins never appear in the eviction list;
-    /// they may make total warm count exceed `capacity`. Within non-pins, prefer lower
+    /// they may make total warm count exceed `capacity`. Short-lived check slots (`ephemeralIDs`)
+    /// neither count toward the cap nor get listed. Within the rest, prefer lower
     /// `evictionPriority` then LRU. Active account is protected.
     static func evictionOrder(
         slotAccessTimes: [UUID: Date],
         policies: [UUID: AccountKeepAlivePolicy],
+        ephemeralIDs: Set<UUID>,
         activeAccountID: UUID,
         capacity: Int = defaultCapacity
     ) -> [UUID] {
         let nonPinEntries = slotAccessTimes.filter { id, _ in
-            policies[id] != .alwaysWarm
+            policies[id] != .alwaysWarm && !ephemeralIDs.contains(id)
         }
         guard nonPinEntries.count > capacity else { return [] }
         let excess = nonPinEntries.count - capacity
@@ -30,20 +32,21 @@ enum WebViewWarmPool {
         return Array(candidates.prefix(excess))
     }
 
-    /// Smart-warm tabs unused longer than their idle cool (never active / alwaysWarm).
+    /// Smart-warm tabs off screen longer than their idle cool (never active / alwaysWarm).
+    /// `idleSince` is when each slot stopped being the one on screen, or was created in the background.
     static func idleCoolVictims(
-        warmIDs: [UUID],
+        idleSince: [UUID: Date],
         accounts: [UUID: Account],
         activeAccountID: UUID?,
         now: Date = Date()
     ) -> [UUID] {
-        warmIDs.filter { id in
+        idleSince.compactMap { id, since in
             guard id != activeAccountID,
                   let account = accounts[id],
-                  account.keepAlivePolicy == .smartWarm
-            else { return false }
-            let last = account.lastSelectedAt ?? account.createdAt
-            return now.timeIntervalSince(last) >= TimeInterval(account.idleCoolSeconds)
+                  account.keepAlivePolicy == .smartWarm,
+                  now.timeIntervalSince(since) >= TimeInterval(account.idleCoolSeconds)
+            else { return nil }
+            return id
         }
     }
 

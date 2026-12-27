@@ -8,7 +8,7 @@ struct WebViewWarmPoolTests {
     func noEvictionWhenWithinCapacity() {
         let id = UUID()
         let times = [id: Date()]
-        #expect(WebViewWarmPool.evictionOrder(slotAccessTimes: times, policies: [:], activeAccountID: id).isEmpty)
+        #expect(WebViewWarmPool.evictionOrder(slotAccessTimes: times, policies: [:], ephemeralIDs: [], activeAccountID: id).isEmpty)
     }
 
     @Test
@@ -28,6 +28,7 @@ struct WebViewWarmPoolTests {
         let evicted = WebViewWarmPool.evictionOrder(
             slotAccessTimes: times,
             policies: [:],
+            ephemeralIDs: [],
             activeAccountID: active,
             capacity: 3
         )
@@ -53,6 +54,7 @@ struct WebViewWarmPoolTests {
         let evicted = WebViewWarmPool.evictionOrder(
             slotAccessTimes: times,
             policies: [:],
+            ephemeralIDs: [],
             activeAccountID: active,
             capacity: 3
         )
@@ -83,6 +85,7 @@ struct WebViewWarmPoolTests {
         let evicted = WebViewWarmPool.evictionOrder(
             slotAccessTimes: times,
             policies: policies,
+            ephemeralIDs: [],
             activeAccountID: active,
             capacity: 1
         )
@@ -113,6 +116,7 @@ struct WebViewWarmPoolTests {
         let evicted = WebViewWarmPool.evictionOrder(
             slotAccessTimes: times,
             policies: policies,
+            ephemeralIDs: [],
             activeAccountID: active,
             capacity: 2
         )
@@ -146,10 +150,41 @@ struct WebViewWarmPoolTests {
         let evicted = WebViewWarmPool.evictionOrder(
             slotAccessTimes: times,
             policies: policies,
+            ephemeralIDs: [],
             activeAccountID: active,
             capacity: 2
         )
         #expect(evicted == [smartA])
+    }
+
+    @Test
+    func ephemeralCheckSlotNeverCountsOrPushesOutLoadedTabs() {
+        let active = UUID()
+        let smartOld = UUID()
+        let smartNew = UUID()
+        let check = UUID()
+        let base = Date(timeIntervalSince1970: 6_000)
+        let times: [UUID: Date] = [
+            active: base.addingTimeInterval(40),
+            smartOld: base,
+            smartNew: base.addingTimeInterval(10),
+            check: base.addingTimeInterval(50),
+        ]
+        let policies: [UUID: AccountKeepAlivePolicy] = [
+            active: .smartWarm,
+            smartOld: .smartWarm,
+            smartNew: .smartWarm,
+            check: .scheduledCheck,
+        ]
+
+        let evicted = WebViewWarmPool.evictionOrder(
+            slotAccessTimes: times,
+            policies: policies,
+            ephemeralIDs: [check],
+            activeAccountID: active,
+            capacity: 3
+        )
+        #expect(evicted.isEmpty)
     }
 
     @Test
@@ -159,55 +194,50 @@ struct WebViewWarmPoolTests {
         let fresh = UUID()
         let pinned = UUID()
         let now = Date(timeIntervalSince1970: 10_000)
-        let accounts: [UUID: Account] = [
-            active: Account(
-                id: active,
-                recipeID: RecipeID.custom,
-                shortLabel: "A",
-                defaultURL: URL(string: "https://example.com")!,
-                keepAlivePolicy: .smartWarm,
-                idleCoolSeconds: 300,
-                lastSelectedAt: now.addingTimeInterval(-60),
-                createdAt: now.addingTimeInterval(-1_000)
-            ),
-            stale: Account(
-                id: stale,
-                recipeID: RecipeID.custom,
-                shortLabel: "B",
-                defaultURL: URL(string: "https://example.com")!,
-                keepAlivePolicy: .smartWarm,
-                idleCoolSeconds: 300,
-                lastSelectedAt: now.addingTimeInterval(-400),
-                createdAt: now.addingTimeInterval(-1_000)
-            ),
-            fresh: Account(
-                id: fresh,
-                recipeID: RecipeID.custom,
-                shortLabel: "C",
-                defaultURL: URL(string: "https://example.com")!,
-                keepAlivePolicy: .smartWarm,
-                idleCoolSeconds: 300,
-                lastSelectedAt: now.addingTimeInterval(-60),
-                createdAt: now.addingTimeInterval(-1_000)
-            ),
-            pinned: Account(
-                id: pinned,
-                recipeID: RecipeID.custom,
-                shortLabel: "D",
-                defaultURL: URL(string: "https://example.com")!,
-                keepAlivePolicy: .alwaysWarm,
-                idleCoolSeconds: 300,
-                lastSelectedAt: now.addingTimeInterval(-10_000),
-                createdAt: now.addingTimeInterval(-1_000)
-            ),
-        ]
+        let accounts = Dictionary(uniqueKeysWithValues: [
+            (active, Self.account(active, .smartWarm)),
+            (stale, Self.account(stale, .smartWarm)),
+            (fresh, Self.account(fresh, .smartWarm)),
+            (pinned, Self.account(pinned, .alwaysWarm)),
+        ])
         let victims = WebViewWarmPool.idleCoolVictims(
-            warmIDs: [active, stale, fresh, pinned],
+            idleSince: [
+                active: now.addingTimeInterval(-10_000),
+                stale: now.addingTimeInterval(-400),
+                fresh: now.addingTimeInterval(-60),
+                pinned: now.addingTimeInterval(-10_000),
+            ],
             accounts: accounts,
             activeAccountID: active,
             now: now
         )
         #expect(victims == [stale])
+    }
+
+    @Test
+    func idleCoolCountsFromLeavingNotFromOpening() {
+        let used = UUID()
+        let now = Date(timeIntervalSince1970: 10_000)
+        var account = Self.account(used, .smartWarm)
+        account.lastSelectedAt = now.addingTimeInterval(-10_000)
+        let victims = WebViewWarmPool.idleCoolVictims(
+            idleSince: [used: now.addingTimeInterval(-30)],
+            accounts: [used: account],
+            activeAccountID: nil,
+            now: now
+        )
+        #expect(victims.isEmpty)
+    }
+
+    private static func account(_ id: UUID, _ policy: AccountKeepAlivePolicy) -> Account {
+        Account(
+            id: id,
+            recipeID: RecipeID.custom,
+            shortLabel: "A",
+            defaultURL: URL(string: "https://example.com")!,
+            keepAlivePolicy: policy,
+            idleCoolSeconds: 300
+        )
     }
 
     @Test

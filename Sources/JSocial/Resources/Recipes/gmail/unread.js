@@ -5,9 +5,9 @@
  * Updates / Social / Promotions / Forums / Starred / open thread → return null
  * (keep previous Primary baseline; same pattern as Meta Suite wrong-filter).
  *
- * Lab: category switch can leave Updates unread rows in the DOM after hash
- * already flipped to `#inbox`. Reject when visible unread rows exceed the
- * Inbox badge (stale other-category list).
+ * Gmail keeps lists it has shown (other categories, searches) mounted but
+ * hidden, so only rendered rows count. Mid-switch, unread rows that exceed the
+ * Inbox badge, or a list with no rendered rows, mean a stale list → null.
  */
 (function () {
   function hash() {
@@ -125,12 +125,27 @@
     return Math.max(parseTitleCount(document.title || ''), inboxNavCount());
   }
 
+  function isRendered(el) {
+    return el.getClientRects().length > 0;
+  }
+
+  /** Conversation rows exist but none is rendered (list hidden mid-navigation). */
+  function listHidden() {
+    var rows = document.querySelectorAll('tr.zA');
+    if (!rows.length) return false;
+    for (var i = 0; i < rows.length; i++) {
+      if (isRendered(rows[i])) return false;
+    }
+    return true;
+  }
+
   function desktopUnreadRows() {
     var nodes = document.querySelectorAll('tr.zA.zE');
     var out = [];
     var seen = {};
     for (var i = 0; i < nodes.length; i++) {
       var row = nodes[i];
+      if (!isRendered(row)) continue;
       var idEl = row.querySelector('[data-legacy-thread-id], span[data-thread-id]');
       var id =
         (idEl &&
@@ -152,7 +167,7 @@
           'div[role="option"][aria-label*="unread" i], ' +
           'div[data-unread="true"]'
       )
-    );
+    ).filter(isRendered);
   }
 
   function unreadRows() {
@@ -301,6 +316,7 @@
     // so category tab switches do not re-banner (keep previous baseline).
     if (!onInboxList()) return null;
 
+    if (listHidden()) return null;
     var count = inboxThreadCount();
     // Hash/title already Primary while Updates rows still mounted.
     if (listLooksStaleForInboxBadge(count)) return null;
@@ -326,20 +342,7 @@
     var payload = {
       count: count,
       sender: sender,
-      preview: preview,
-      dump:
-        'hash=' +
-        location.hash +
-        ' list=' +
-        onInboxList() +
-        ' threads=' +
-        count +
-        ' mapped=' +
-        lines.length +
-        ' sender=' +
-        JSON.stringify(sender) +
-        ' preview=' +
-        JSON.stringify(preview)
+      preview: preview
     };
 
     if (lines.length) {

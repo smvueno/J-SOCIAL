@@ -20,6 +20,9 @@ final class ServiceIconFetcher {
 
     /// jsDelivr CDN — Simple Icons is MIT-licensed and free to hotlink.
     private let cdnBase = "https://cdn.jsdelivr.net/npm/simple-icons@v16/icons"
+    /// Real Simple Icons SVGs are a few KB; anything far larger is not an icon.
+    static let maxSVGBytes = 200_000
+    static let requestTimeoutSeconds: TimeInterval = 10
 
     /// Slugs whose PNG is on disk and ready to render. Reading this from a
     /// SwiftUI body registers an observation, so the dock swaps placeholder
@@ -69,6 +72,7 @@ final class ServiceIconFetcher {
     /// Clear failure + drop disk cache entry, then re-fetch (editor Refresh).
     func refetch(slug: String) async {
         let lower = slug.lowercased()
+        guard ServiceIconSlug.isValid(lower) else { return }
         failedSlugs = failedSlugs.subtracting([lower])
         readySlugs = readySlugs.subtracting([lower])
         imageCache.removeObject(forKey: lower as NSString)
@@ -86,7 +90,7 @@ final class ServiceIconFetcher {
     func cachedImage(for slug: String) -> NSImage? {
         let key = slug.lowercased() as NSString
         if let hit = imageCache.object(forKey: key) { return hit }
-        guard let cached = ServiceIconCache.cachedPNG(forSlug: slug),
+        guard let cached = ServiceIconCache.cachedPNG(forSlug: slug.lowercased()),
               let image = NSImage(data: cached.data)
         else { return nil }
         imageCache.setObject(image, forKey: key)
@@ -156,6 +160,7 @@ final class ServiceIconFetcher {
     @discardableResult
     private func prefetchOne(slug: String) async -> Bool {
         let lower = slug.lowercased()
+        guard ServiceIconSlug.isValid(lower) else { return false }
         if isReady(slug: lower) { return true }
         if let existing = inflightTasks[lower] { return await existing.value }
         inflightSlugs = inflightSlugs.union([lower])
@@ -170,7 +175,7 @@ final class ServiceIconFetcher {
     }
 
     private func fetchAndRender(slug lower: String) async -> Bool {
-        guard let svg = await downloadSVG(slug: lower) else {
+        guard let svg = await downloadSVG(slug: lower), svg.count <= Self.maxSVGBytes else {
             failedSlugs = failedSlugs.union([lower])
             return false
         }
@@ -191,12 +196,21 @@ final class ServiceIconFetcher {
     private func downloadSVG(slug: String) async -> Data? {
         if let downloader { return await downloader(slug) }
         guard let url = URL(string: "\(cdnBase)/\(slug).svg") else { return nil }
-        var request = URLRequest(url: url)
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let request = URLRequest(
+            url: url,
+            cachePolicy: .reloadIgnoringLocalCacheData,
+            timeoutInterval: Self.requestTimeoutSeconds
+        )
         do {
-            let (data, response) = try await session.data(for: request)
+            let (bytes, response) = try await session.bytes(for: request)
             if let http = response as? HTTPURLResponse, !(200...299).contains(http.statusCode) {
                 return nil
+            }
+            guard response.expectedContentLength <= Self.maxSVGBytes else { return nil }
+            var data = Data()
+            for try await byte in bytes {
+                data.append(byte)
+                if data.count > Self.maxSVGBytes { return nil }
             }
             return data
         } catch {
@@ -278,12 +292,12 @@ enum ServiceIconCache {
     }
 
     static func svgURL(forSlug slug: String, fileManager: FileManager = .default) -> URL? {
-        guard let dir = try? cacheDirectory(fileManager: fileManager) else { return nil }
+        guard ServiceIconSlug.isValid(slug), let dir = try? cacheDirectory(fileManager: fileManager) else { return nil }
         return dir.appendingPathComponent("\(slug).svg", isDirectory: false)
     }
 
     static func pngURL(forSlug slug: String, fileManager: FileManager = .default) -> URL? {
-        guard let dir = try? cacheDirectory(fileManager: fileManager) else { return nil }
+        guard ServiceIconSlug.isValid(slug), let dir = try? cacheDirectory(fileManager: fileManager) else { return nil }
         return dir.appendingPathComponent("\(slug)@\(renderSize).png", isDirectory: false)
     }
 

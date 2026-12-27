@@ -5,6 +5,8 @@
   if (window.__jsocialWAInstalled) return;
   window.__jsocialWAInstalled = true;
 
+  var lastMainSnapshot = null;
+
   function parseTitleCount(title) {
     var m = title.match(/^\((\d+)\)/);
     return m ? parseInt(m[1], 10) || 0 : 0;
@@ -148,6 +150,52 @@
     return body.length ? body[body.length - 1] : null;
   }
 
+  /** The "Archived" entry at the top of the main list carries its own unread number. */
+  function isArchivedEntry(row) {
+    return !!row.querySelector('[data-icon*="archive" i]');
+  }
+
+  function searchHasText(side) {
+    var fields = side.querySelectorAll(
+      'input:not([type]), input[type="text"], input[type="search"], [contenteditable="true"]'
+    );
+    for (var i = 0; i < fields.length; i++) {
+      var f = fields[i];
+      var text = f.tagName === 'INPUT' ? f.value : f.textContent;
+      if ((text || '').trim()) return true;
+    }
+    return false;
+  }
+
+  /** A filter chip other than the first ("All") is selected. */
+  function filterNarrowsList(side) {
+    var tabs = side.querySelectorAll('[role="tablist"] [role="tab"]');
+    for (var i = 1; i < tabs.length; i++) {
+      if (tabs[i].getAttribute('aria-selected') === 'true') return true;
+    }
+    return false;
+  }
+
+  /** A drawer (Archived, Starred, settings…) laid over the chat list. Unknown → false. */
+  function listCovered(root) {
+    var r = root.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) return false;
+    var x = r.left + r.width / 2;
+    var y = r.top + Math.min(r.height / 2, 200);
+    if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
+    var hit = document.elementFromPoint(x, y);
+    return !!hit && !root.contains(hit);
+  }
+
+  /** Main chat list as the user left it: not Archived, a search or a filter chip. */
+  function onMainChatList() {
+    var root = chatListRoot();
+    if (!root) return false;
+    var side = document.querySelector('#side');
+    if (side && (searchHasText(side) || filterNarrowsList(side))) return false;
+    return !listCovered(root);
+  }
+
   function collectUnreadChats() {
     var root = chatListRoot() || document;
     var rows = root.querySelectorAll(
@@ -157,6 +205,7 @@
     var seen = {};
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i];
+      if (isArchivedEntry(row)) continue;
       var unread = unreadFromRow(row);
       if (unread <= 0) continue;
       var name = nameFromRow(row) || 'WhatsApp chat';
@@ -176,6 +225,9 @@
     if (!isProbeReady()) return null;
     // QR pairing screen is "ready" for shell, but must not publish count 0.
     if (isQRScreen()) return null;
+    // Archived, search and filter views list other chats. Repeat the last main-list
+    // snapshot: null would hand the badge to the title count.
+    if (!onMainChatList()) return lastMainSnapshot;
 
     var chats = collectUnreadChats();
     var badgeSum = 0;
@@ -207,6 +259,7 @@
     if (chats.length > 0 || count === 0) {
       payload.activityKey = activityKey;
     }
+    lastMainSnapshot = payload;
     return payload;
   };
 

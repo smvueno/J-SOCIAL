@@ -12,6 +12,7 @@ set -euo pipefail
 IDENTITY_NAME="${JSOCIAL_SIGN_IDENTITY:-J-SOCIAL Dev}"
 KEYCHAIN_NAME="jsocial-signing.keychain-db"
 DEDICATED="${HOME}/Library/Keychains/${KEYCHAIN_NAME}"
+# Not secrets: they only protect a throwaway keychain holding a self-signed local certificate.
 KEYCHAIN_PASSWORD="jsocial-dev"
 P12_PASSWORD="jsocial-dev"
 

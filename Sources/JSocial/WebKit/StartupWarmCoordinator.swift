@@ -13,7 +13,6 @@ final class StartupWarmCoordinator {
     private var isPaused = false
 
     private(set) var completedCount = 0
-    private(set) var isRunning = false
     /// How many always-warm slots were created in the pin-hydrate phase.
     private(set) var pinHydratedCount = 0
 
@@ -37,7 +36,6 @@ final class StartupWarmCoordinator {
     func cancel() {
         task?.cancel()
         task = nil
-        isRunning = false
     }
 
     func pause() {
@@ -51,13 +49,9 @@ final class StartupWarmCoordinator {
     func run() async {
         let prefs = preferences()
         guard prefs.startupWarmEnabled else { return }
-        isRunning = true
         completedCount = 0
         pinHydratedCount = 0
-        defer {
-            isRunning = false
-            task = nil
-        }
+        defer { task = nil }
 
         await hydrateAlwaysWarmPins()
 
@@ -152,7 +146,7 @@ final class StartupWarmCoordinator {
         guard !Task.isCancelled else { return }
         await awaitUnpaused()
         guard !Task.isCancelled else { return }
-        _ = await webManager.performBackgroundCheck(accountID: accountID)
+        _ = await webManager.performBackgroundCheck(accountID: accountID, purpose: .startupWarm)
         completedCount += 1
     }
 }

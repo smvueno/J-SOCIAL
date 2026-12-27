@@ -5,8 +5,8 @@ import Testing
 @Suite("RecipeCatalog")
 struct RecipeCatalogTests {
     @Test
-    func factoryDefaultsDecodeFromBundledShape() throws {
-        let gmail = Recipe.factoryDefaults.first { $0.id == RecipeID.gmail }!
+    func bundledRecipesDecode() throws {
+        let gmail = try TestSupport.bundledRecipe(RecipeID.gmail)
         #expect(gmail.userAgent == .safari)
         #expect(gmail.rejectHostSuffixes.contains("workspace.google.com"))
         #expect(gmail.allowedHostSuffixes.contains("accounts.google.com"))
@@ -15,10 +15,43 @@ struct RecipeCatalogTests {
         #expect(gmail.iconSlug == "gmail")
         #expect(gmail.profilePicture == true)
 
-        let wa = Recipe.factoryDefaults.first { $0.id == RecipeID.whatsApp }!
+        let wa = try TestSupport.bundledRecipe(RecipeID.whatsApp)
         #expect(wa.userAgent == .chrome)
         #expect(wa.preferredContentMode == .desktop)
         #expect(wa.prepareMediaCapture == true)
+    }
+
+    @Test
+    func olderRecipeFileWithSchemaVersionStillLoads() throws {
+        let json = #"""
+        {
+          "schemaVersion": 1,
+          "id": "old",
+          "displayName": "Old",
+          "groupId": "messages",
+          "startURL": "https://example.com/",
+          "unread": { "titleRegex": "^\\((\\d+)\\)", "selectors": [] }
+        }
+        """#
+        let recipe = try JSONDecoder().decode(Recipe.self, from: Data(json.utf8))
+        #expect(recipe.id == "old")
+        #expect(recipe.unread.titleRegex == #"^\((\d+)\)"#)
+        #expect(recipe.allowsMediaCaptureWithoutAsking == false)
+    }
+
+    @Test
+    func mediaCaptureOptInDecodes() throws {
+        let json = #"""
+        {
+          "id": "calls",
+          "displayName": "Calls",
+          "startURL": "https://calls.example.com/",
+          "allowsMediaCaptureWithoutAsking": true
+        }
+        """#
+        let recipe = try JSONDecoder().decode(Recipe.self, from: Data(json.utf8))
+        #expect(recipe.allowsMediaCaptureWithoutAsking)
+        #expect(recipe.prepareMediaCapture == false)
     }
 
     @Test
@@ -29,13 +62,16 @@ struct RecipeCatalogTests {
         let gmailDir = overlay.appendingPathComponent("gmail", isDirectory: true)
         try FileManager.default.createDirectory(at: gmailDir, withIntermediateDirectories: true)
 
-        var overridden = Recipe.factoryDefaults.first { $0.id == RecipeID.gmail }!
+        var overridden = try TestSupport.bundledRecipe(RecipeID.gmail)
         overridden.displayName = "Gmail Overlay"
         overridden.userAgent = .chrome
         let data = try JSONEncoder().encode(overridden)
         try data.write(to: gmailDir.appendingPathComponent("recipe.json"))
 
-        let catalog = RecipeCatalog.make(bundleRecipesDirectory: nil, overlayDirectory: overlay)
+        let catalog = RecipeCatalog.make(
+            bundleRecipesDirectory: TestSupport.sourceRecipesDirectory(),
+            overlayDirectory: overlay
+        )
         let recipe = catalog.recipe(id: RecipeID.gmail)
         #expect(recipe.displayName == "Gmail Overlay")
         #expect(recipe.userAgent == .chrome)
@@ -79,7 +115,7 @@ struct RecipeCatalogTests {
 
     @Test
     func rejectsHostFromRecipe() {
-        let catalog = RecipeCatalog.make(bundleRecipesDirectory: nil, overlayDirectory: nil)
+        let catalog = TestSupport.bundledCatalog()
         #expect(catalog.rejectsHost("workspace.google.com", forRecipeID: RecipeID.gmail))
         #expect(catalog.rejectsHost("foo.workspace.google.com", forRecipeID: RecipeID.gmail))
         #expect(!catalog.rejectsHost("mail.google.com", forRecipeID: RecipeID.gmail))
@@ -87,14 +123,13 @@ struct RecipeCatalogTests {
     }
 
     @Test
-    func missingResourceBundleFallsBackToFactoryDefaults() {
-        // Constructing with an empty bundle path must not crash; factory defaults remain.
+    func missingResourceBundleLeavesCustom() {
         let empty = FileManager.default.temporaryDirectory
             .appendingPathComponent("jsocial-empty-\(UUID().uuidString)", isDirectory: true)
         try? FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
         let catalog = RecipeCatalog.make(bundleRecipesDirectory: empty, overlayDirectory: nil)
-        #expect(catalog.allRecipes.count >= 4)
-        #expect(catalog.recipe(id: RecipeID.gmail).displayName == "Gmail")
+        #expect(catalog.allRecipes == [Recipe.fallbackCustom])
+        #expect(catalog.recipe(id: RecipeID.gmail).id == RecipeID.custom)
         try? FileManager.default.removeItem(at: empty)
     }
 
@@ -112,7 +147,7 @@ struct RecipeCatalogTests {
         let recipe = Recipe(
             id: "liveReloadTest",
             displayName: "Live Reload",
-            groupId: AccountGroup.customID,
+            groupId: "custom",
             startURL: URL(string: "https://example.com/live")!,
             userAgent: .chrome,
             iconSymbol: "arrow.clockwise",
@@ -126,20 +161,18 @@ struct RecipeCatalogTests {
     }
 
     @Test
-    func onDiskBundledRecipesMatchFactoryDefaults() throws {
-        let root = TestSupport.sourceRecipesDirectory()
-        for id in [
-            RecipeID.instagram,
-            RecipeID.whatsApp,
-            RecipeID.gmail,
-            RecipeID.custom,
-        ] {
-            let url = root.appendingPathComponent(id).appendingPathComponent("recipe.json")
-            let data = try Data(contentsOf: url)
-            let fromDisk = try JSONDecoder().decode(Recipe.self, from: data)
-            let factory = Recipe.factoryDefaults.first { $0.id == id }!
-            #expect(fromDisk == factory, "drift for \(id)")
-        }
+    func customRecipeFileMatchesFallbackCustom() throws {
+        #expect(try TestSupport.bundledRecipe(RecipeID.custom) == Recipe.fallbackCustom)
+    }
+
+    /// Only Custom has a Swift copy: a bundled recipe that fails to load is missing from the app.
+    @Test
+    func everyBundledRecipeLoadsWithoutIssues() {
+        let catalog = TestSupport.bundledCatalog()
+        #expect(catalog.loadIssues.isEmpty)
+        #expect(Set(catalog.allRecipes.map(\.id)) == [
+            RecipeID.instagram, RecipeID.whatsApp, RecipeID.gmail, RecipeID.custom,
+        ])
     }
 
     @Test
@@ -262,7 +295,7 @@ struct RecipeCatalogTests {
         #expect(source.contains("if (!onInboxList()) return null"))
         #expect(source.contains("if (listLooksStaleForInboxBadge(count)) return null"))
         // No titleRegex fallback — intentional null must keep Primary baseline (Meta pattern).
-        let recipe = Recipe.factoryDefaults.first { $0.id == RecipeID.gmail }!
+        let recipe = try TestSupport.bundledRecipe(RecipeID.gmail)
         #expect(recipe.unread.titleRegex == nil)
     }
 
@@ -289,6 +322,40 @@ struct RecipeCatalogTests {
 
 @Suite("AppPreferences")
 struct AppPreferencesTests {
+    /// Settings no longer shows startup concurrency or the default times; saved values must still load.
+    @Test
+    func valuesNoLongerShownInSettingsStillLoad() throws {
+        let json = #"{"schemaVersion":1,"maxWarmWebViews":4,"chromeVersion":"136.0.0.0","startupWarmConcurrency":3,"defaultCheckIntervalSeconds":3600,"defaultIdleCoolSeconds":900}"#
+        let decoded = try JSONDecoder().decode(AppPreferences.self, from: Data(json.utf8))
+        #expect(decoded.startupWarmConcurrency == 3)
+        #expect(decoded.defaultCheckIntervalSeconds == 3_600)
+        #expect(decoded.defaultIdleCoolSeconds == 900)
+    }
+
+    @Test
+    func oldSchemaVersionKeyLoadsAndIsNotWrittenBack() throws {
+        let json = #"{"schemaVersion":1,"maxWarmWebViews":3}"#
+        let decoded = try JSONDecoder().decode(AppPreferences.self, from: Data(json.utf8))
+        #expect(decoded.maxWarmWebViews == 3)
+        let encoded = String(decoding: try JSONEncoder().encode(decoded), as: UTF8.self)
+        #expect(!encoded.contains("schemaVersion"))
+    }
+
+    /// The default times were removed from Settings because every bundled service sets its own.
+    @Test
+    func everyBundledServiceChoosesItsOwnKeepAliveTimes() {
+        let catalog = RecipeCatalog.make(
+            bundleRecipesDirectory: TestSupport.sourceRecipesDirectory(),
+            overlayDirectory: nil
+        )
+        #expect(!catalog.allRecipes.isEmpty)
+        for recipe in catalog.allRecipes {
+            #expect(recipe.defaults.keepAlive != nil, "\(recipe.id)")
+            #expect(recipe.defaults.checkIntervalSeconds != nil, "\(recipe.id)")
+            #expect(recipe.defaults.idleCoolSeconds != nil, "\(recipe.id)")
+        }
+    }
+
     @Test
     func defaultsAndDecode() throws {
         let json = #"{"schemaVersion":1,"maxWarmWebViews":2,"chromeVersion":"140.0.0.0"}"#

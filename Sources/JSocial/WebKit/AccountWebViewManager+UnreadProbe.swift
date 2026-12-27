@@ -4,27 +4,28 @@ import WebKit
 
 extension AccountWebViewManager {
     /// Brief background wake for any account (startup warm / scheduled check).
-    /// Does not steal the active tab. Cold/scheduled unload after; always/smart may stay warm.
+    /// Does not steal the active tab. `purpose` decides whether a cold account stays loaded
+    /// afterwards (`AccountKeepAlivePolicy.staysWarmAfterBackgroundCheck`).
     /// When `unreadCheckUsesStartURL`, may briefly visit inbox then restore Resume URL.
     /// Same-ID callers coalesce onto one in-flight check (no parallel create).
     @discardableResult
-    func performBackgroundCheck(accountID: UUID) async -> UnreadSnapshot? {
+    func performBackgroundCheck(accountID: UUID, purpose: BackgroundCheckPurpose) async -> UnreadSnapshot? {
         if let existing = backgroundChecksInFlight[accountID] {
             return await existing.value
         }
         let task = Task { @MainActor in
             defer { self.backgroundChecksInFlight[accountID] = nil }
-            return await self.executeBackgroundCheck(accountID: accountID)
+            return await self.executeBackgroundCheck(accountID: accountID, purpose: purpose)
         }
         backgroundChecksInFlight[accountID] = task
         return await task.value
     }
 
-    private func executeBackgroundCheck(accountID: UUID) async -> UnreadSnapshot? {
+    private func executeBackgroundCheck(accountID: UUID, purpose: BackgroundCheckPurpose) async -> UnreadSnapshot? {
         guard let account = accountStore.account(id: accountID) else { return nil }
 
         if activeAccountID == accountID {
-            let unread = await runProbe(account: account)
+            let unread = await runProbe(account: account, followsFreshLoad: false)
             scheduledCheckCount += 1
             onUnreadProbed?(accountID, unread)
             return unread
@@ -39,13 +40,14 @@ extension AccountWebViewManager {
         if let slot = slots[accountID], !slot.isEphemeral {
             touchSlot(accountID: accountID)
             let pageBefore = slot.webView.url
+            let ownsSlot = slotOwnership(accountID: accountID)
             let hopped = await navigateForUnreadCheckIfNeeded(
                 accountID: accountID,
                 checkURL: checkURL,
                 from: pageBefore
             )
-            let unread = await runProbe(account: account)
-            if hopped {
+            let unread = await runProbe(account: account, followsFreshLoad: hopped)
+            if hopped, ownsSlot() {
                 await navigateSlot(accountID: accountID, to: pageBefore ?? resumeURL)
             }
             if activeAccountID != accountID {
@@ -59,16 +61,17 @@ extension AccountWebViewManager {
             return unread
         }
 
-        let keepWarm = account.keepAlivePolicy == .alwaysWarm
-            || account.keepAlivePolicy == .smartWarm
+        let staysWarm = account.keepAlivePolicy.staysWarmAfterBackgroundCheck(purpose)
         if slots[accountID] == nil {
             createAndLoadSlot(
                 for: account,
-                ephemeral: !keepWarm,
+                ephemeral: !staysWarm,
                 loadURL: checkURL
             )
             enforceCapacity(protecting: activeAccountID ?? accountID)
         }
+        let checkWebView = slots[accountID]?.webView
+        let ownsSlot = slotOwnership(accountID: accountID)
 
         _ = await waitForLoad(accountID: accountID, timeout: Self.scheduledCheckTimeout)
         if activeAccountID != accountID {
@@ -76,15 +79,19 @@ extension AccountWebViewManager {
             await yieldMainTurn()
             suspendSlot(accountID: accountID)
         }
-        let unread = await runProbe(account: account)
+        let unread = await runProbe(account: account, followsFreshLoad: true)
 
         if activeAccountID != accountID {
-            switch account.keepAlivePolicy {
-            case .scheduledCheck:
+            if !staysWarm {
                 // Don't persist check URL over Resume URL — tear down without overwrite.
-                removeSlot(accountID: accountID)
-            case .alwaysWarm, .smartWarm:
-                ephemeralAccountIDs.remove(accountID)
+                let slot = slots[accountID]
+                if BackgroundCheckSlotPolicy.removesCheckSlot(
+                    isSameWebView: checkWebView != nil && slot?.webView === checkWebView,
+                    isEphemeral: slot?.isEphemeral ?? false
+                ) {
+                    removeSlot(accountID: accountID)
+                }
+            } else if ownsSlot() {
                 if var slot = slots[accountID] {
                     slot.isEphemeral = false
                     slots[accountID] = slot
@@ -97,17 +104,38 @@ extension AccountWebViewManager {
                 if checkURL.absoluteString != resumeURL.absoluteString {
                     parkSettledAccountIDs.remove(accountID)
                     await navigateSlot(accountID: accountID, to: resumeURL)
-                    settleParkedSlotIfNeeded(accountID: accountID)
-                    await yieldMainTurn()
+                    if ownsSlot() {
+                        settleParkedSlotIfNeeded(accountID: accountID)
+                        await yieldMainTurn()
+                    }
                 }
                 // Keep unread alive but stop compositor/animation burn while detached.
-                suspendSlot(accountID: accountID)
+                if ownsSlot() {
+                    suspendSlot(accountID: accountID)
+                }
                 enforceCapacity(protecting: activeAccountID ?? accountID)
             }
         }
         scheduledCheckCount += 1
         onUnreadProbed?(accountID, unread)
         return unread
+    }
+
+    /// Snapshot of the slot as a check starts; the returned check says whether the check may still
+    /// act on it (`BackgroundCheckSlotPolicy.ownsSlotAfterCheck`).
+    private func slotOwnership(accountID: UUID) -> () -> Bool {
+        let webView = slots[accountID]?.webView
+        let idleSinceAtStart = slots[accountID]?.idleSince
+        return { [weak self] in
+            guard let self else { return false }
+            let slot = self.slots[accountID]
+            return BackgroundCheckSlotPolicy.ownsSlotAfterCheck(
+                isSameWebView: webView != nil && slot?.webView === webView,
+                isActive: self.activeAccountID == accountID,
+                idleSinceAtStart: idleSinceAtStart,
+                idleSinceNow: slot?.idleSince
+            )
+        }
     }
 
     /// Navigate to inbox for unread scrape when current page differs; returns whether we hopped.
@@ -133,15 +161,6 @@ extension AccountWebViewManager {
         }
         webView.load(URLRequest(url: url))
         _ = await waitForLoad(accountID: accountID, timeout: Self.scheduledCheckTimeout)
-    }
-
-    /// Brief background wake for scheduled-check accounts.
-    @discardableResult
-    func performScheduledCheck(accountID: UUID) async -> UnreadSnapshot? {
-        guard let account = accountStore.account(id: accountID),
-              account.keepAlivePolicy == .scheduledCheck
-        else { return nil }
-        return await performBackgroundCheck(accountID: account.id)
     }
 
     private func waitForLoad(accountID: UUID, timeout: Duration) async -> AccountLoadState {
@@ -175,11 +194,13 @@ extension AccountWebViewManager {
     }
 
     /// Extra wait until recipe `__jsocialReady` is true (avoids false zero on SPA boot).
-    private func waitUntilProbeReady(account: Account) async {
-        let script = RecipeCatalog.shared.unreadScriptSource(forRecipeID: account.recipeID)
-        guard ProbeReadyPolicy.shouldAwaitReady(unreadScriptSource: script) else { return }
+    private func waitUntilProbeReady(account: Account, followsFreshLoad: Bool) async {
+        guard let wait = ProbeReadyPolicy.readyWait(
+            recipeHasOwnUnreadScript: RecipeCatalog.shared.hasOwnUnreadScript(forRecipeID: account.recipeID),
+            followsFreshLoad: followsFreshLoad
+        ) else { return }
         guard let webView = slots[account.id]?.webView else { return }
-        let deadline = ContinuousClock.now + Duration.seconds(60)
+        let deadline = ContinuousClock.now + wait
         while ContinuousClock.now < deadline {
             guard slots[account.id]?.webView === webView else { return }
             let titleAny = try? await webView.evaluateJavaScript(
@@ -196,9 +217,9 @@ extension AccountWebViewManager {
         }
     }
 
-    private func runProbe(account: Account) async -> UnreadSnapshot? {
+    private func runProbe(account: Account, followsFreshLoad: Bool) async -> UnreadSnapshot? {
         guard let webView = slots[account.id]?.webView else { return nil }
-        await waitUntilProbeReady(account: account)
+        await waitUntilProbeReady(account: account, followsFreshLoad: followsFreshLoad)
         // Probe in place — never navigate away from the user's current page/chat.
         let titleAny = try? await webView.evaluateJavaScript("document.title")
         let title = (titleAny as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
@@ -224,11 +245,6 @@ extension AccountWebViewManager {
             titleLen: title.count,
             previewLen: result?.preview?.count
         )
-        if let dump = result?.dump {
-            Self.appendSharedDebugLog(
-                "dump \(account.shortLabel)\t\(account.recipeID)\tchars=\(dump.count)"
-            )
-        }
         if let key = result?.activityKey {
             Self.appendSharedDebugLog(
                 "activity \(account.shortLabel)\t\(account.recipeID)\tlines=\(key.split(separator: "\n", omittingEmptySubsequences: false).count)"
@@ -259,13 +275,13 @@ extension AccountWebViewManager {
         SharedDebugLogWriter.shared.append(message)
     }
 
-    /// Public probe for an already-loaded slot (e.g. after navigation).
+    /// Public probe for a live slot. `followsFreshLoad`: the page just finished loading (SPA may still boot).
     @discardableResult
-    func probeLoadedAccount(_ accountID: UUID) async -> UnreadSnapshot? {
+    func probeLoadedAccount(_ accountID: UUID, followsFreshLoad: Bool) async -> UnreadSnapshot? {
         guard let account = accountStore.account(id: accountID),
               slots[accountID] != nil
         else { return nil }
-        let unread = await runProbe(account: account)
+        let unread = await runProbe(account: account, followsFreshLoad: followsFreshLoad)
         onUnreadProbed?(accountID, unread)
         return unread
     }

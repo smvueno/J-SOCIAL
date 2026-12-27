@@ -41,14 +41,14 @@ final class WarmUnreadTicker {
             guard webManager.isWarm(accountID: account.id) else { continue }
             switch account.keepAlivePolicy {
             case .alwaysWarm, .smartWarm:
-                _ = await webManager.probeLoadedAccount(account.id)
+                _ = await webManager.probeLoadedAccount(account.id, followsFreshLoad: false)
                 // Re-freeze after probe — evaluateJS / SPA timers can restart animations.
                 if webManager.activeAccountID != account.id {
                     webManager.freezeIfBackground(accountID: account.id)
                 }
             case .scheduledCheck:
                 if webManager.activeAccountID == account.id {
-                    _ = await webManager.probeLoadedAccount(account.id)
+                    _ = await webManager.probeLoadedAccount(account.id, followsFreshLoad: false)
                 }
             }
         }

@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "id": "gmail",
   "displayName": "Gmail",
   "groupId": "google",
@@ -7,6 +6,7 @@
   "userAgent": "safari",
   "preferredContentMode": "desktop",
   "prepareMediaCapture": false,
+  "allowsMediaCaptureWithoutAsking": false,
   "hideWebAuthn": true,
   "rejectHostSuffixes": ["workspace.google.com"],
   "openExternalLinks": true,
@@ -17,9 +17,6 @@
   "profilePicture": true,
   "minProfilePictureBytes": 8000,
   "unreadCheckUsesStartURL": true,
-  "unread": {
-    "selectors": []
-  },
   "defaults": {
     "keepAlive": "scheduledCheck",
     "checkIntervalSeconds": 600,

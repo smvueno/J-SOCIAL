@@ -2,6 +2,8 @@ import SwiftUI
 
 struct ServiceContentView: View {
     @Bindable var session: AppSession
+    let onAddAccount: () -> Void
+    @State private var isConfirmingClosePage = false
 
     private var isRevealReady: Bool {
         session.webManager.isContentRevealReady
@@ -45,26 +47,31 @@ struct ServiceContentView: View {
                     EmptyServiceView(account: account)
                 }
             } else {
-                ContentUnavailableView(
-                    "No Account",
-                    systemImage: "person.crop.circle.badge.questionmark",
-                    description: Text("Seeded accounts appear after first launch.")
-                )
+                ContentUnavailableView {
+                    Label("No accounts yet", systemImage: "person.crop.circle.badge.plus")
+                } description: {
+                    Text("J-SOCIAL keeps your web accounts, like Gmail, Instagram and WhatsApp, signed in side by side in one window.")
+                } actions: {
+                    Button("Add your first account", action: onAddAccount)
+                        .buttonStyle(.borderedProminent)
+                        .tint(BrandColor.pink)
+                        .controlSize(.large)
+                }
             }
         }
         .animation(.easeInOut(duration: 0.25), value: isRevealReady)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contextMenu {
-            Button("Reset to start page") {
-                guard let id = session.selectedAccountID else { return }
-                session.resetToStartPage(id)
-            }
-            Button("Reload service") {
-                session.webManager.reload()
-            }
-            Button("Clear current service view") {
-                session.webManager.clearCurrentView()
-            }
+            Button("Go to Start Page", action: session.goToStartPage)
+            Button("Reload Page", action: session.reloadSelectedPage)
+            Button("Close Page…") { isConfirmingClosePage = true }
+                .disabled(session.selectedAccount == nil)
+        }
+        .confirmationDialog("Close this page?", isPresented: $isConfirmingClosePage) {
+            Button("Close Page", action: session.closeCurrentPage)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Frees memory. Anything typed but not sent is lost, and alerts may stop until you click the account again.")
         }
     }
 
@@ -76,10 +83,8 @@ struct ServiceContentView: View {
             Text(message)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
-            Button("Retry") {
-                session.webManager.retry()
-            }
-            .keyboardShortcut("r", modifiers: [.command])
+            Button("Retry", action: session.reloadSelectedPage)
+                .help("Same as Account → Reload Page (⌘R)")
         }
         .padding()
         .frame(maxWidth: .infinity, maxHeight: .infinity)

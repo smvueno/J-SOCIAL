@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+VERSION="$(tr -d '[:space:]' < VERSION)"
 IDENTITY_NAME="${JSOCIAL_SIGN_IDENTITY:-J-SOCIAL Dev}"
 
 swift build -c release
@@ -59,7 +60,7 @@ cat > "${CONTENTS}/Info.plist" <<'EOF'
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.0</string>
+	<string>@VERSION@</string>
 	<key>CFBundleVersion</key>
 	<string>1</string>
 	<key>LSMinimumSystemVersion</key>
@@ -78,6 +79,7 @@ cat > "${CONTENTS}/Info.plist" <<'EOF'
 </plist>
 EOF
 
+sed -i '' "s/@VERSION@/${VERSION}/" "${CONTENTS}/Info.plist"
 printf 'APPL????' > "${CONTENTS}/PkgInfo"
 
 # Stable identity → TCC permissions survive rebuilds (see docs/dev-signing.md).

@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "id": "custom",
   "displayName": "Custom",
   "groupId": "custom",
@@ -7,6 +6,7 @@
   "userAgent": "chrome",
   "preferredContentMode": "mobile",
   "prepareMediaCapture": false,
+  "allowsMediaCaptureWithoutAsking": false,
   "hideWebAuthn": true,
   "rejectHostSuffixes": [],
   "openExternalLinks": true,

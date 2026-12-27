@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct MainWindowView: View {
@@ -5,8 +6,9 @@ struct MainWindowView: View {
     @State private var isAddingAccount = false
     @State private var editingAccount: Account?
     @State private var accountPendingDeletion: Account?
-    @State private var editorDraft = AccountDraft.new()
-    @State private var editorError: String?
+    @State private var editorDraft = AccountDraft.blank()
+    @State private var saveError: String?
+    @State private var removeError: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,25 +17,27 @@ struct MainWindowView: View {
                 onAdd: beginAddingAccount,
                 onEdit: beginEditing,
                 onDelete: { accountPendingDeletion = $0 },
-                onBack: { session.webManager.goBack() },
-                onReload: { session.webManager.reload() },
-                onReset: {
-                    guard let id = session.selectedAccountID else { return }
-                    session.resetToStartPage(id)
-                },
+                onBack: session.goBack,
+                onReload: session.reloadSelectedPage,
+                onReset: session.goToStartPage,
                 onToggleMute: {
                     guard let account = session.selectedAccount else { return }
                     session.setMuted(account.id, muted: !account.isMuted)
                 }
             )
 
-            ServiceContentView(session: session)
+            ServiceContentView(session: session, onAddAccount: beginAddingAccount)
         }
         .frame(minWidth: 900, minHeight: 640)
+        .background(MouseBackButtonMonitor(onBack: session.goBack))
         .toolbar(removing: .title)
         .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
         .ignoresSafeArea(.container, edges: .top)
         .sheet(isPresented: $isAddingAccount) { addAccountSheet }
+        .onChange(of: session.isNewAccountRequested, initial: true) {
+            guard session.takeNewAccountRequest(), !isAddingAccount, editingAccount == nil else { return }
+            beginAddingAccount()
+        }
         .sheet(item: $editingAccount) { account in editAccountSheet(account) }
         .confirmationDialog(
             "Remove account?",
@@ -47,21 +51,41 @@ struct MainWindowView: View {
                 accountPendingDeletion = nil
             }
         } message: { account in
-            Text("Removes \"\(account.title())\" from J-SOCIAL. Web login data for this account stays in its WebKit profile until cleared separately.")
+            Text("Removes \"\(account.title())\" from J-SOCIAL and deletes its saved login and site data. This cannot be undone.")
         }
-        .alert("Could Not Save Account", isPresented: editorErrorPresented) {
+        .alert(
+            loadIssueTitle,
+            isPresented: loadIssuePresented,
+            presenting: session.accountsLoadIssue
+        ) { issue in
+            Button("Show in Finder") {
+                NSWorkspace.shared.activateFileViewerSelecting([issue.backupURL])
+                session.acknowledgeAccountsLoadIssue()
+            }
+            Button("OK", role: .cancel) {
+                session.acknowledgeAccountsLoadIssue()
+            }
+        } message: { issue in
+            Text(loadIssueMessage(issue))
+        }
+        .alert(
+            "Could Not Remove Account",
+            isPresented: removeErrorPresented,
+            presenting: removeError
+        ) { _ in
             Button("OK", role: .cancel) {}
-        } message: {
-            Text(editorError ?? "")
+        } message: { message in
+            Text(message)
         }
     }
 
     private var addAccountSheet: some View {
         AccountEditorSheet(
             title: "Add Account",
-            showsServicePicker: true,
             existingAccountID: nil,
+            existingLabels: session.accountStore.accounts.map(\.shortLabel),
             draft: $editorDraft,
+            saveError: saveError,
             onCancel: { isAddingAccount = false },
             onSave: saveNewAccount
         )
@@ -70,16 +94,16 @@ struct MainWindowView: View {
     private func editAccountSheet(_ account: Account) -> some View {
         AccountEditorSheet(
             title: "Edit Account",
-            showsServicePicker: false,
             existingAccountID: account.id,
             draft: $editorDraft,
+            saveError: saveError,
             onCancel: { editingAccount = nil },
             onSave: { saveEditedAccount(account.id) },
             onProfileFetch: { triggerProfilePictureFetch(for: account.id) }
         )
         .onAppear {
             editorDraft = AccountDraft.from(account)
-            editorError = nil
+            saveError = nil
         }
     }
 
@@ -90,41 +114,68 @@ struct MainWindowView: View {
         )
     }
 
-    private var editorErrorPresented: Binding<Bool> {
+    private var loadIssuePresented: Binding<Bool> {
         Binding(
-            get: { editorError != nil },
-            set: { if !$0 { editorError = nil } }
+            get: { session.accountsLoadIssue != nil },
+            set: { if !$0 { session.acknowledgeAccountsLoadIssue() } }
+        )
+    }
+
+    private var loadIssueTitle: String {
+        switch session.accountsLoadIssue?.kind {
+        case .accountsLeftOut: "Some accounts could not be loaded"
+        case .unreadable, nil: "Your accounts could not be loaded"
+        }
+    }
+
+    private func loadIssueMessage(_ issue: AccountsLoadIssue) -> String {
+        let backupName = issue.backupURL.lastPathComponent
+        switch issue.kind {
+        case .unreadable:
+            return "The accounts file could not be read, so J-SOCIAL started without accounts. The original file was kept as “\(backupName)”."
+        case .accountsLeftOut(let count):
+            let what = count == 1 ? "1 account could not be read and was left out" : "\(count) accounts could not be read and were left out"
+            return "\(what). Your other accounts are fine. A copy of the original file was kept as “\(backupName)”."
+        }
+    }
+
+    private var removeErrorPresented: Binding<Bool> {
+        Binding(
+            get: { removeError != nil },
+            set: { if !$0 { removeError = nil } }
         )
     }
 
     private func beginAddingAccount() {
         RecipeCatalog.shared.reload()
-        editorDraft = AccountDraft.new()
-        editorError = nil
+        editorDraft = AccountDraft.blank()
+        saveError = nil
         isAddingAccount = true
     }
 
     private func beginEditing(_ account: Account) {
         editorDraft = AccountDraft.from(account)
-        editorError = nil
+        saveError = nil
         editingAccount = account
     }
 
     private func saveNewAccount() {
+        saveError = nil
         do {
             _ = try session.addAccount(from: editorDraft)
             isAddingAccount = false
         } catch {
-            editorError = "Check the display name, short label, and a valid http(s) URL."
+            saveError = AccountSaveErrorText.message(for: error)
         }
     }
 
     private func saveEditedAccount(_ id: UUID) {
+        saveError = nil
         do {
             try session.updateAccount(id: id, from: editorDraft)
             editingAccount = nil
         } catch {
-            editorError = "Check the display name, short label, and a valid http(s) URL."
+            saveError = AccountSaveErrorText.message(for: error)
         }
     }
 
@@ -133,7 +184,7 @@ struct MainWindowView: View {
             try session.removeAccount(id: account.id)
             accountPendingDeletion = nil
         } catch {
-            editorError = "Could not remove the account."
+            removeError = AccountSaveErrorText.message(for: error)
             accountPendingDeletion = nil
         }
     }

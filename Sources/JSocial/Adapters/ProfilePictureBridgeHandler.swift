@@ -1,7 +1,7 @@
 import Foundation
 import WebKit
 
-/// Allowlisted message handler: only `jsocialProfile` with `{dataURL}` where the
+/// Allowlisted message handler, main frame only: `jsocialProfile` with `{dataURL}` where the
 /// value is either a `data:image/...;base64,...` string or an `https://` URL.
 /// The bytes are fetched asynchronously on a detached `Task` and delivered
 /// via `onCaptured`. URL downloads are best-effort with a 6s inactivity and 15s
@@ -52,26 +52,48 @@ final class ProfilePictureBridgeHandler: NSObject, WKScriptMessageHandler {
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        guard message.name == Self.name else { return }
+        guard message.name == Self.name, message.frameInfo.isMainFrame else { return }
         guard let body = message.body as? [String: Any] else { return }
         guard let webView = message.webView else { return }
         guard let accountID = accountIDForWebView(webView) else { return }
         let payload = (body["dataURL"] as? String) ?? (body["url"] as? String) ?? ""
         guard !payload.isEmpty else { return }
         if let data = Self.decodeDataURL(payload) {
-            guard ProfilePictureAcceptPolicy.isAllowedImage(data) else { return }
-            onCaptured?(accountID, data)
+            deliver(data, accountID: accountID, webView: webView)
             return
         }
-        if let url = ProfilePictureBridgeHandler.decodeURL(payload) {
-            Task { [weak self] in
-                guard let data = await self?.fetcher(url) else { return }
-                guard ProfilePictureAcceptPolicy.isAllowedImage(data) else { return }
-                await MainActor.run {
-                    self?.onCaptured?(accountID, data)
+        guard let url = ProfilePictureBridgeHandler.decodeURL(payload) else {
+            reject("undecodable", byteCount: payload.utf8.count, accountID: accountID, webView: webView)
+            return
+        }
+        Task { [weak self, weak webView] in
+            let data = await self?.fetcher(url)
+            await MainActor.run {
+                guard let self else { return }
+                guard let data else {
+                    self.reject("download-failed", byteCount: 0, accountID: accountID, webView: webView)
+                    return
                 }
+                self.deliver(data, accountID: accountID, webView: webView)
             }
         }
+    }
+
+    private func deliver(_ data: Data, accountID: UUID, webView: WKWebView?) {
+        if let reason = ProfilePictureAcceptPolicy.rejectionReason(for: data) {
+            reject(reason, byteCount: data.count, accountID: accountID, webView: webView)
+            return
+        }
+        onCaptured?(accountID, data)
+    }
+
+    private func reject(_ reason: String, byteCount: Int, accountID: UUID, webView: WKWebView?) {
+        AccountWebViewManager.reportProfileRejection(
+            in: webView,
+            accountID: accountID,
+            reason: reason,
+            byteCount: byteCount
+        )
     }
 
     /// Test-friendly decode entry point. Exposes the dataURL decoding logic

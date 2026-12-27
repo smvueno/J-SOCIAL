@@ -5,22 +5,6 @@ enum AccountKeepAlivePolicy: String, CaseIterable, Sendable, Hashable {
     case smartWarm
     case scheduledCheck
 
-    var displayName: String {
-        switch self {
-        case .alwaysWarm: "Always warm"
-        case .smartWarm: "Smart warm"
-        case .scheduledCheck: "Scheduled"
-        }
-    }
-
-    var shortLabel: String {
-        switch self {
-        case .alwaysWarm: "always"
-        case .smartWarm: "smart"
-        case .scheduledCheck: "scheduled"
-        }
-    }
-
     /// Among non-pin candidates, prefer evicting smart/scheduled before always-warm.
     /// Pins are excluded from capacity eviction entirely (`WebViewWarmPool.evictionOrder`).
     var evictionPriority: Int {
@@ -30,15 +14,23 @@ enum AccountKeepAlivePolicy: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// Whether `ScheduledCheckCoordinator` may create a WebView for a cold account.
-    /// Smart warm stays cold after idle cool until the user selects it — schedule-rewarm
-    /// recreate loops exhaust WebKit Networking file descriptors (EMFILE).
-    var schedulesBackgroundWakeWhenCold: Bool {
-        switch self {
-        case .alwaysWarm, .scheduledCheck: true
-        case .smartWarm: false
+    /// Whether a background check of a sleeping account leaves it loaded afterwards.
+    /// Smart warm stays loaded after startup warm, but a scheduled wake only loads, probes and
+    /// unloads (as Scheduled does), so a cooled tab never re-warms into another idle cool.
+    func staysWarmAfterBackgroundCheck(_ purpose: BackgroundCheckPurpose) -> Bool {
+        switch (self, purpose) {
+        case (.alwaysWarm, _), (.smartWarm, .startupWarm): true
+        case (.smartWarm, .scheduledWake), (.scheduledCheck, _): false
         }
     }
+}
+
+/// Why `AccountWebViewManager.performBackgroundCheck` is running.
+enum BackgroundCheckPurpose: Sendable {
+    /// Launch: load accounts and refresh unread (`StartupWarmCoordinator`).
+    case startupWarm
+    /// A sleeping account's check interval came due (`ScheduledCheckCoordinator`).
+    case scheduledWake
 }
 
 extension AccountKeepAlivePolicy: Codable {

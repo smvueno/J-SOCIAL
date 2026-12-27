@@ -15,6 +15,9 @@ DerivedData/
 *.swp
 *~
 
+# Agent work copies
+/.claude/worktrees/
+
 # Local app state / secrets
 .env
 .env.*

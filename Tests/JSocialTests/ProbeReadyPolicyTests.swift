@@ -5,10 +5,21 @@ import Testing
 @Suite("ProbeReadyPolicy")
 struct ProbeReadyPolicyTests {
     @Test
-    func awaitsOnlyWhenUnreadScriptPresent() {
-        #expect(!ProbeReadyPolicy.shouldAwaitReady(unreadScriptSource: nil))
-        #expect(!ProbeReadyPolicy.shouldAwaitReady(unreadScriptSource: ""))
-        #expect(ProbeReadyPolicy.shouldAwaitReady(unreadScriptSource: "window.__jsocialReady = function(){ return true; };"))
+    func noWaitWithoutRecipeOwnUnreadScript() {
+        #expect(ProbeReadyPolicy.readyWait(recipeHasOwnUnreadScript: false, followsFreshLoad: true) == nil)
+        #expect(ProbeReadyPolicy.readyWait(recipeHasOwnUnreadScript: false, followsFreshLoad: false) == nil)
+    }
+
+    @Test
+    func settledPageWaitsBrieflyFreshLoadWaitsLonger() throws {
+        let settled = try #require(
+            ProbeReadyPolicy.readyWait(recipeHasOwnUnreadScript: true, followsFreshLoad: false)
+        )
+        let fresh = try #require(
+            ProbeReadyPolicy.readyWait(recipeHasOwnUnreadScript: true, followsFreshLoad: true)
+        )
+        #expect(settled <= .seconds(5))
+        #expect(fresh > settled)
     }
 
     @Test

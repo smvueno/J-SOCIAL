@@ -75,6 +75,22 @@ struct AccountWebViewManagerPoolTests {
     }
 
     @Test
+    func selectingBackgroundTabStillLoadingLetsItFinish() async throws {
+        let store = try makeDataURLStore(accountCount: 2)
+        let manager = AccountWebViewManager(accountStore: store)
+        let ids = store.orderedAccounts().map(\.id)
+
+        manager.select(accountID: ids[0])
+        try await waitForActiveLoad(manager)
+        #expect(manager.ensureWarm(accountID: ids[1]))
+        manager.select(accountID: ids[1])
+
+        try await waitForActiveLoad(manager)
+        #expect(manager.isContentRevealReady)
+        #expect(manager.coldLoadCount == 2)
+    }
+
+    @Test
     func evictionDropsOldestWarmSlot() async throws {
         let store = try makeDataURLStore(accountCount: 5)
         let manager = AccountWebViewManager(accountStore: store)
@@ -195,11 +211,69 @@ struct AccountWebViewManagerPoolTests {
         let id = store.orderedAccounts()[0].id
 
         let before = manager.coldLoadCount
-        _ = await manager.performScheduledCheck(accountID: id)
+        _ = await manager.performBackgroundCheck(accountID: id, purpose: .scheduledWake)
         #expect(manager.coldLoadCount == before + 1)
         #expect(manager.scheduledCheckCount == 1)
         #expect(manager.lifecycleState(for: id) == .cold)
         #expect(manager.warmSlotCount == 0)
+    }
+
+    @Test
+    func checkKeepsSlotTheUserOpenedAndLeftDuringIt() async throws {
+        let store = try makeDataURLStore(accountCount: 2)
+        let manager = AccountWebViewManager(accountStore: store)
+        let ids = store.orderedAccounts().map(\.id)
+        manager.select(accountID: ids[0])
+        try await waitForActiveLoad(manager)
+
+        async let check = manager.performBackgroundCheck(accountID: ids[1], purpose: .scheduledWake)
+        while !manager.isWarm(accountID: ids[1]) {
+            await Task.yield()
+        }
+        manager.select(accountID: ids[1])
+        manager.select(accountID: ids[0])
+        _ = await check
+
+        #expect(manager.lifecycleState(for: ids[1]) == .warm)
+    }
+
+    @Test
+    func editingAccountsUpdatesTheirPages() async throws {
+        let store = try makeDataURLStore(accountCount: 2)
+        let manager = AccountWebViewManager(accountStore: store)
+        let ids = store.orderedAccounts().map(\.id)
+        manager.select(accountID: ids[1])
+        try await waitForActiveLoad(manager)
+        manager.select(accountID: ids[0])
+        try await waitForActiveLoad(manager)
+
+        var active = try #require(store.account(id: ids[0]))
+        active.lastURL = URL(string: "https://example.com/old-chat")
+        try store.update(active)
+        let oldActive = active
+        let oldView = manager.webView
+        let generation = manager.webViewGeneration
+        let html = "<html><body>moved</body></html>"
+        active.defaultURL = URL(
+            string: "data:text/html,\(html.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)"
+        )!
+        try store.update(active)
+        manager.applyAccountEdit(from: oldActive, to: active)
+        try await waitForActiveLoad(manager)
+
+        #expect(manager.activeAccountID == ids[0])
+        #expect(manager.webView !== oldView)
+        #expect(manager.webViewGeneration == generation + 1)
+        #expect(store.account(id: ids[0])?.lastURL == nil)
+        #expect(manager.webView?.url?.absoluteString == active.defaultURL.absoluteString)
+
+        var background = try #require(store.account(id: ids[1]))
+        let oldBackground = background
+        background.keepAlivePolicy = .scheduledCheck
+        try store.update(background)
+        manager.applyAccountEdit(from: oldBackground, to: background)
+        #expect(manager.lifecycleState(for: ids[1]) == .cold)
+        #expect(manager.activeAccountID == ids[0])
     }
 
     @Test
@@ -208,8 +282,8 @@ struct AccountWebViewManagerPoolTests {
         let manager = AccountWebViewManager(accountStore: store)
         let id = store.orderedAccounts()[0].id
 
-        async let first = manager.performBackgroundCheck(accountID: id)
-        async let second = manager.performBackgroundCheck(accountID: id)
+        async let first = manager.performBackgroundCheck(accountID: id, purpose: .startupWarm)
+        async let second = manager.performBackgroundCheck(accountID: id, purpose: .startupWarm)
         _ = await (first, second)
 
         #expect(manager.coldLoadCount == 1)
@@ -294,33 +368,36 @@ struct AccountWebViewManagerPoolTests {
     }
 
     @Test
-    func idleCoolEvictsStaleSmartKeepsActiveAndAlwaysWarm() async throws {
+    func idleCoolStartsWhenAccountIsLeftNotWhenOpened() async throws {
         let cool = AccountKeepAliveLimits.minIdleCoolSeconds
-        let now = Date(timeIntervalSince1970: 20_000)
         let store = try makeDataURLStore(
             accountCount: 3,
             policies: [.alwaysWarm, .smartWarm, .smartWarm],
             idleCoolSeconds: cool
         )
         var accounts = store.orderedAccounts()
-        accounts[0].lastSelectedAt = now.addingTimeInterval(-10_000)
-        accounts[1].lastSelectedAt = now.addingTimeInterval(-TimeInterval(cool) - 100)
-        accounts[2].lastSelectedAt = now.addingTimeInterval(-60)
+        for index in accounts.indices {
+            accounts[index].lastSelectedAt = Date().addingTimeInterval(-10_000)
+        }
         try store.replaceAll(accounts)
 
         let manager = AccountWebViewManager(accountStore: store)
         let ids = store.orderedAccounts().map(\.id)
-        for id in ids {
+        for id in ids.prefix(2) {
             manager.select(accountID: id)
             try await waitForActiveLoad(manager)
         }
-        #expect(manager.activeAccountID == ids[2])
+        let leftAt = Date()
+        manager.select(accountID: ids[2])
+        try await waitForActiveLoad(manager)
         #expect(manager.warmSlotCount == 3)
 
-        manager.evictIdleSmartAccounts(now: now)
+        _ = await manager.performBackgroundCheck(accountID: ids[1], purpose: .scheduledWake)
+        manager.evictIdleSmartAccounts(now: leftAt.addingTimeInterval(TimeInterval(cool) - 5))
+        #expect(manager.lifecycleState(for: ids[1]) == .warm)
 
-        #expect(manager.isWarm(accountID: ids[0]))
-        #expect(manager.lifecycleState(for: ids[0]) != .cold)
+        manager.evictIdleSmartAccounts(now: leftAt.addingTimeInterval(TimeInterval(cool) + 60))
+        #expect(manager.lifecycleState(for: ids[0]) == .warm)
         #expect(manager.lifecycleState(for: ids[1]) == .cold)
         #expect(manager.lifecycleState(for: ids[2]) == .active)
         #expect(manager.warmSlotCount == 2)
@@ -353,7 +430,7 @@ struct AccountWebViewManagerPoolTests {
     }
 
     @Test
-    func scheduledCoordinatorDoesNotRewarmIdleCooledSmartWarm() async throws {
+    func scheduledCoordinatorChecksCooledSmartWarmThenUnloads() async throws {
         let store = try makeDataURLStore(accountCount: 1, policies: [.smartWarm])
         let manager = AccountWebViewManager(accountStore: store)
         let id = store.orderedAccounts()[0].id
@@ -367,14 +444,43 @@ struct AccountWebViewManagerPoolTests {
 
         await coordinator.tick()
 
-        #expect(coordinator.checkFireCount == 0)
-        #expect(coordinator.lastCheckedAccountID == nil)
-        #expect(manager.scheduledCheckCount == 0)
+        #expect(coordinator.checkFireCount == 1)
+        #expect(coordinator.lastCheckedAccountID == id)
+        #expect(manager.scheduledCheckCount == 1)
+        #expect(manager.coldLoadCount == 1)
         #expect(manager.lifecycleState(for: id) == .cold)
+        #expect(manager.warmSlotCount == 0)
         let next = try #require(coordinator.nextWakeDate(for: id))
         #expect(next.timeIntervalSince(fakeNow) == TimeInterval(
             store.orderedAccounts()[0].checkIntervalSeconds
         ))
+    }
+
+    @Test
+    func shorterCheckIntervalPullsNextWakeIn() throws {
+        let store = try makeDataURLStore(accountCount: 1, policies: [.scheduledCheck])
+        var accounts = store.orderedAccounts()
+        accounts[0].checkIntervalSeconds = 86_400
+        try store.replaceAll(accounts)
+        let id = accounts[0].id
+
+        let manager = AccountWebViewManager(accountStore: store)
+        let coordinator = ScheduledCheckCoordinator(accountStore: store, webManager: manager)
+        var fakeNow = Date(timeIntervalSince1970: 10_000)
+        coordinator.now = { fakeNow }
+        coordinator.syncSchedule()
+        #expect(coordinator.nextWakeDate(for: id) == fakeNow.addingTimeInterval(86_400))
+
+        fakeNow = fakeNow.addingTimeInterval(60)
+        accounts[0].checkIntervalSeconds = 300
+        try store.replaceAll(accounts)
+        coordinator.syncSchedule()
+        #expect(coordinator.nextWakeDate(for: id) == fakeNow.addingTimeInterval(300))
+
+        accounts[0].checkIntervalSeconds = 3_600
+        try store.replaceAll(accounts)
+        coordinator.syncSchedule()
+        #expect(coordinator.nextWakeDate(for: id) == fakeNow.addingTimeInterval(300))
     }
 
     @Test

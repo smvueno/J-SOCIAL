@@ -76,7 +76,7 @@ struct AccountDraftTests {
         let recipe = Recipe(
             id: "prefsSeed",
             displayName: "Prefs Seed",
-            groupId: AccountGroup.customID,
+            groupId: "custom",
             startURL: URL(string: "https://example.com/")!,
             userAgent: .chrome,
             iconSymbol: "globe",
@@ -115,5 +115,150 @@ struct AccountDraftTests {
         let draft = AccountDraft.new(recipeID: RecipeID.gmail, preferences: prefs)
         #expect(draft.keepAlivePolicy == .scheduledCheck)
         #expect(draft.checkIntervalSeconds == 600)
+    }
+
+    @Test
+    func problemsNameEachFieldThatBlocksSaving() {
+        var draft = AccountDraft.new(recipeID: RecipeID.gmail)
+        draft.shortLabel = "  "
+        draft.defaultURLString = "mail google"
+        draft.iconSource = .serviceIcon
+        draft.iconSlugText = "../x"
+        #expect(draft.problems == [.missingShortLabel, .invalidStartURL, .invalidIconSlug])
+        #expect(!draft.isValid)
+
+        draft.shortLabel = "Work"
+        draft.defaultURLString = "https://workspace.google.com/"
+        draft.iconSlugText = "Gmail"
+        #expect(draft.problems == [.startURLNotAllowed])
+
+        draft.defaultURLString = "mail.google.com"
+        #expect(draft.problems.isEmpty)
+        #expect(draft.isValid)
+    }
+
+    @Test
+    func iconSlugIsOnlyCheckedForServiceIcons() {
+        var draft = AccountDraft.new(recipeID: RecipeID.custom)
+        draft.shortLabel = "Site"
+        draft.defaultURLString = "https://example.com/"
+        draft.iconSource = .monogram
+        draft.iconSlugText = "not a slug"
+        #expect(draft.problems.isEmpty)
+    }
+
+    @Test
+    func customImageWithoutFileIsAProblem() {
+        var draft = AccountDraft.new(recipeID: RecipeID.custom)
+        draft.shortLabel = "Site"
+        draft.defaultURLString = "https://example.com/"
+        draft.iconSource = .customImage
+        #expect(draft.problems == [.missingCustomImage])
+    }
+
+    @Test
+    func everyProblemHasAHint() {
+        let all: [AccountDraftProblem] = [
+            .missingShortLabel, .invalidStartURL, .startURLNotAllowed, .invalidIconSlug, .missingCustomImage,
+        ]
+        #expect(Set(all.map(\.hint)).count == all.count)
+        #expect(all.allSatisfy { !$0.hint.isEmpty })
+    }
+}
+
+@Suite("AccountDraft adding")
+struct AccountDraftAddingTests {
+    @Test
+    func blankDraftWaitsForAServiceChoice() {
+        let draft = AccountDraft.blank()
+        #expect(draft.needsServiceChoice)
+        #expect(draft.problems == [.missingService])
+        #expect(!draft.isValid)
+    }
+
+    @Test
+    func choosingAServiceIsEnoughToSave() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.instagram, existingLabels: [])
+        #expect(!draft.needsServiceChoice)
+        #expect(draft.shortLabel == "Instagram")
+        #expect(draft.defaultURLString == "https://www.instagram.com/direct/inbox/")
+        #expect(draft.iconSource == .profilePicture)
+        #expect(draft.isValid)
+    }
+
+    @Test
+    func prefilledNameIsMadeUnique() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.gmail, existingLabels: ["gmail", "Gmail 2", "Work"])
+        #expect(draft.shortLabel == "Gmail 3")
+    }
+
+    @Test
+    func uniqueLabelKeepsAFreeName() {
+        #expect(AccountDraft.uniqueLabel("WhatsApp", existingLabels: ["Instagram"]) == "WhatsApp")
+        #expect(AccountDraft.uniqueLabel("WhatsApp", existingLabels: [" WhatsApp "]) == "WhatsApp 2")
+    }
+
+    @Test
+    func switchingServiceReplacesAnAutomaticNameButKeepsATypedOne() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.instagram, existingLabels: [])
+        draft.chooseService(RecipeID.whatsApp, existingLabels: [])
+        #expect(draft.shortLabel == "WhatsApp")
+
+        draft.shortLabel = "Shop"
+        draft.chooseService(RecipeID.gmail, existingLabels: [])
+        #expect(draft.shortLabel == "Shop")
+        #expect(draft.keepAlivePolicy == .scheduledCheck)
+    }
+
+    @Test
+    func customNeedsAWebAddressBeforeSaving() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.custom, existingLabels: [])
+        #expect(AccountDraft.needsWebAddress(recipeID: draft.recipeID))
+        #expect(draft.shortLabel == "Custom")
+        #expect(draft.defaultURLString.isEmpty)
+        #expect(!draft.isValid)
+
+        draft.defaultURLString = "https://example.org/"
+        #expect(draft.isValid)
+        #expect(!AccountDraft.needsWebAddress(recipeID: RecipeID.gmail))
+    }
+
+    @Test
+    func webAddressWithoutSchemeGetsHTTPS() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.custom, existingLabels: [])
+        draft.defaultURLString = "  example.org/inbox "
+        #expect(draft.validatedURL() == URL(string: "https://example.org/inbox"))
+        draft.defaultURLString = "http://127.0.0.1:1/"
+        #expect(draft.validatedURL() == URL(string: "http://127.0.0.1:1/"))
+    }
+
+    @Test
+    func schemeIsJudgedOnlyAtTheStart() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.custom, existingLabels: [])
+        draft.defaultURLString = "example.org/login?next=https://example.org/inbox"
+        #expect(draft.validatedURL() == URL(string: "https://example.org/login?next=https://example.org/inbox"))
+        #expect(draft.isValid)
+        draft.defaultURLString = "ftp://example.org/"
+        #expect(draft.validatedURL() == nil)
+    }
+
+    @Test
+    func iconTheUserPickedSurvivesAServiceSwitch() {
+        var draft = AccountDraft.blank()
+        draft.chooseService(RecipeID.instagram, existingLabels: [])
+        draft.iconSource = .monogram
+        draft.iconKind = .monogram
+        draft.chooseService(RecipeID.whatsApp, existingLabels: [])
+        #expect(draft.iconSource == .monogram)
+
+        draft.iconSource = .profilePicture
+        draft.chooseService(RecipeID.custom, existingLabels: [])
+        #expect(draft.iconSource == .monogram)
     }
 }

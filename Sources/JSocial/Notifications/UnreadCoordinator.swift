@@ -11,6 +11,8 @@ final class UnreadCoordinator {
     /// Saved baseline read back after a restart; covers lines until a complete map replaces it.
     private var restoredFingerprints: [UUID: ActivityFingerprint] = [:]
     private var notifiedCounts: [UUID: Int] = [:]
+    private var countOnlyNotified: [UUID: Int] = [:]
+    private var recentLines: [UUID: RecentActivityMemory] = [:]
     /// Weak count↑ waiting briefly for an activity-map probe (title-before-list).
     private var pendingWeakNotifyTasks: [UUID: Task<Void, Never>] = [:]
     /// Last good sender/preview for banners when a probe only has a count (off-list).
@@ -32,6 +34,8 @@ final class UnreadCoordinator {
         for account in accountStore.accounts {
             counts[account.id] = max(0, account.unreadCount)
             notifiedCounts[account.id] = max(0, account.notifiedUnreadCount)
+            countOnlyNotified[account.id] = account.countOnlyNotified
+            recentLines[account.id] = account.recentActivityKey.flatMap(RecentActivityMemory.init(stored:))
             guard let key = account.notifiedActivityKey else { continue }
             if let fingerprint = ActivityFingerprint(stored: key) {
                 restoredFingerprints[account.id] = fingerprint
@@ -56,16 +60,6 @@ final class UnreadCoordinator {
         return true
     }
 
-    @discardableResult
-    func clear(for accountID: UUID) -> Bool {
-        cancelPendingWeakNotify(accountID)
-        lastActivityKey[accountID] = nil
-        restoredFingerprints[accountID] = nil
-        lastBannerHint[accountID] = nil
-        notifiedCounts[accountID] = 0
-        return setCount(0, for: accountID)
-    }
-
     func removeAccount(_ accountID: UUID) {
         pendingWeakNotifyTasks[accountID]?.cancel()
         pendingWeakNotifyTasks.removeValue(forKey: accountID)
@@ -74,6 +68,8 @@ final class UnreadCoordinator {
         restoredFingerprints.removeValue(forKey: accountID)
         lastBannerHint.removeValue(forKey: accountID)
         notifiedCounts.removeValue(forKey: accountID)
+        countOnlyNotified.removeValue(forKey: accountID)
+        recentLines.removeValue(forKey: accountID)
     }
 
     /// Badge always updates. Activity-map recipes seed without banner; others on count↑.
@@ -149,11 +145,15 @@ final class UnreadCoordinator {
             previous: previousActivity,
             next: activityKey
         )
+        let salt = account.profileID.uuidString
         if let restored = restoredFingerprints[accountID] {
-            let salt = account.profileID.uuidString
             added.removeAll { restored.knows($0, salt: salt) }
             if !incomplete { restoredFingerprints[accountID] = nil }
         }
+        let recent = recentLines[accountID] ?? .empty
+        let reappeared = added.filter { recent.knows($0, salt: salt) }
+        added.removeAll { recent.knows($0, salt: salt) }
+        let announced = countOnlyNotified[accountID]
         let hasPendingWeak = pendingWeakNotifyTasks[accountID] != nil
         let decision = UnreadNotifyPolicy.activityNotifyDecision(
             isMuted: muted,
@@ -162,8 +162,23 @@ final class UnreadCoordinator {
             unreadCount: snapshot.count,
             priorNotified: priorNotified,
             previousBadgeCount: previous,
-            hasPendingWeak: hasPendingWeak
+            hasPendingWeak: hasPendingWeak,
+            reappearedLineCount: reappeared.count,
+            countOnlyNotified: announced
         )
+        if decision == .silent, !muted {
+            if let announced, !added.isEmpty {
+                AccountWebViewManager.appendSharedDebugLog(
+                    "notify skipped (count-only banner covered \(announced)) \(account.shortLabel) lines=\(added.count)"
+                )
+            } else if !reappeared.isEmpty {
+                AccountWebViewManager.appendSharedDebugLog(
+                    "notify skipped (known lines back) \(account.shortLabel) lines=\(reappeared.count)"
+                )
+            }
+        }
+        recentLines[accountID] = recent.remembering(activityKey, salt: salt)
+        if !incomplete { countOnlyNotified[accountID] = nil }
         rememberBaseline(
             count: snapshot.count,
             activityKey: UnreadNotifyPolicy.compactActivityKey(keyForBaseline),
@@ -234,6 +249,10 @@ final class UnreadCoordinator {
         _ = setCount(snapshot.count, for: accountID)
         onCountsChanged?()
 
+        countOnlyNotified[accountID] = UnreadNotifyPolicy.countOnlyNotified(
+            countOnlyNotified[accountID],
+            afterCount: snapshot.count
+        )
         let baseline = notifiedCounts[accountID] ?? previous
         let wantBanner = UnreadNotifyPolicy.shouldNotify(
             previous: baseline,
@@ -243,6 +262,7 @@ final class UnreadCoordinator {
 
         if snapshot.count == 0 {
             lastBannerHint[accountID] = nil
+            if snapshot.activityKey != nil { recentLines[accountID] = nil }
             // Trusted zero (`activityKey` present, often "") must become known-empty `""`,
             // not `nil`. Wiping to nil made the next unread look like a first seed (no
             // banner) until a later remount — common after leave-tab focus fake + warm
@@ -272,7 +292,7 @@ final class UnreadCoordinator {
         }
         let delta = max(1, snapshot.count - baseline)
         let banner = enrichedBanner(
-            count: snapshot.preview == nil && snapshot.sender == nil ? delta : max(delta, 1),
+            count: delta,
             sender: snapshot.sender,
             preview: snapshot.preview,
             accountID: accountID
@@ -293,7 +313,7 @@ final class UnreadCoordinator {
         AccountWebViewManager.appendSharedDebugLog(
             "notify count↑ \(account.shortLabel) \(baseline)→\(snapshot.count) hasIdentity=\(hasIdentity)"
         )
-        enqueueBanner(account: account, snapshot: banner)
+        enqueueCountOnlyBanner(account: account, count: snapshot.count, snapshot: banner)
     }
 
     private func scheduleWeakCountNotify(
@@ -315,7 +335,7 @@ final class UnreadCoordinator {
             AccountWebViewManager.appendSharedDebugLog(
                 "notify count↑ (after await) \(account.shortLabel) \(baseline)→\(nextCount)"
             )
-            self.enqueueBanner(account: account, snapshot: banner)
+            self.enqueueCountOnlyBanner(account: account, count: nextCount, snapshot: banner)
         }
     }
 
@@ -336,6 +356,13 @@ final class UnreadCoordinator {
         cancelPendingWeakNotify(account.id)
         bannersEnqueued += 1
         notificationQueue?.enqueue(account: account, snapshot: snapshot)
+    }
+
+    /// A banner without activity lines: the next map for this count is the same news.
+    private func enqueueCountOnlyBanner(account: Account, count: Int, snapshot: UnreadSnapshot) {
+        countOnlyNotified[account.id] = count
+        enqueueBanner(account: account, snapshot: snapshot)
+        syncAccount(account.id)
     }
 
     private func rememberBaseline(count: Int, activityKey: String?, for accountID: UUID) {
@@ -384,13 +411,19 @@ final class UnreadCoordinator {
         let unread = count(for: accountID)
         let notified = notifiedCounts[accountID] ?? unread
         let activityKey = persistedActivityKey(for: account)
+        let announced = countOnlyNotified[accountID]
+        let recent = recentLines[accountID].flatMap { $0.isEmpty ? nil : $0.stored }
         guard account.unreadCount != unread
             || account.notifiedUnreadCount != notified
             || account.notifiedActivityKey != activityKey
+            || account.countOnlyNotified != announced
+            || account.recentActivityKey != recent
         else { return }
         account.unreadCount = unread
         account.notifiedUnreadCount = notified
         account.notifiedActivityKey = activityKey
+        account.countOnlyNotified = announced
+        account.recentActivityKey = recent
         try? accountStore.update(account)
     }
 

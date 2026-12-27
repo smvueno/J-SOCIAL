@@ -93,7 +93,7 @@ struct ActivityFingerprint: Equatable, Sendable {
         )
     }
 
-    private static func hash(_ value: String) -> String {
+    static func hash(_ value: String) -> String {
         SHA256.hash(data: Data(value.utf8))
             .prefix(8)
             .map { String(format: "%02x", $0) }

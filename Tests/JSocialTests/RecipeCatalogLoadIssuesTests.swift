@@ -31,7 +31,7 @@ struct RecipeCatalogLoadIssuesTests {
         let recipe = Recipe(
             id: "slack",
             displayName: "Slack",
-            groupId: AccountGroup.customID,
+            groupId: "custom",
             startURL: URL(string: "https://app.slack.com/")!,
             userAgent: .chrome,
             iconSymbol: "number",
@@ -57,10 +57,10 @@ struct RecipeCatalogLoadIssuesTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        var recipe = Recipe(
+        let recipe = Recipe(
             id: "nopic",
             displayName: "No Pic",
-            groupId: AccountGroup.customID,
+            groupId: "custom",
             startURL: URL(string: "https://example.com/")!,
             userAgent: .chrome,
             iconSymbol: "globe",
@@ -76,5 +76,49 @@ struct RecipeCatalogLoadIssuesTests {
         #expect(catalog.loadIssues.contains {
             $0.folder == "nopic" && $0.reason.contains("profilePicture.js")
         })
+    }
+
+    private func issues(forOverlay folder: String, json: String, bundle: URL? = nil) throws -> [RecipeLoadIssue] {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jsocial-load-\(UUID().uuidString)", isDirectory: true)
+        let dir = root.appendingPathComponent("recipes/\(folder)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data(json.utf8).write(to: dir.appendingPathComponent("recipe.json"))
+        return RecipeCatalog.make(
+            bundleRecipesDirectory: bundle,
+            overlayDirectory: root.appendingPathComponent("recipes")
+        ).loadIssues.filter { $0.folder == folder }
+    }
+
+    @Test
+    func invalidRecipeNamesFieldAndReason() throws {
+        let wrongType = try issues(
+            forOverlay: "typo",
+            json: #"{"id":"typo","displayName":"T","startURL":"https://e.com/","profilePicture":"yes"}"#
+        )
+        #expect(wrongType.contains {
+            $0.reason.hasPrefix("invalid recipe.json") && $0.reason.contains("profilePicture")
+                && $0.reason.contains("Bool")
+        })
+
+        let missing = try issues(forOverlay: "nourl", json: #"{"id":"nourl","displayName":"T"}"#)
+        #expect(missing.contains { $0.reason.contains("startURL") && $0.reason.contains("missing") })
+
+        let nested = try issues(
+            forOverlay: "nested",
+            json: #"{"id":"nested","displayName":"T","startURL":"https://e.com/","unread":{"selectors":"x"}}"#
+        )
+        #expect(nested.contains { $0.reason.contains("unread.selectors") })
+    }
+
+    @Test
+    func overlayOfBundledRecipeUsesBundledProfileScript() throws {
+        let found = try issues(
+            forOverlay: RecipeID.gmail,
+            json: #"{"id":"gmail","displayName":"Mail","startURL":"https://mail.google.com/","profilePicture":true}"#,
+            bundle: TestSupport.sourceRecipesDirectory()
+        )
+        #expect(!found.contains { $0.reason.contains("profilePicture.js") })
     }
 }

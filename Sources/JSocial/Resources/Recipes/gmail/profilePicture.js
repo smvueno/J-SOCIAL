@@ -65,17 +65,6 @@
     return null;
   }
 
-  window.__jsocialDumpProfileCandidates = function () {
-    var btn = accountButton();
-    var label = btn ? btn.getAttribute('aria-label') || '' : '';
-    return JSON.stringify({
-      hasButton: !!btn,
-      label: label.slice(0, 120),
-      pick: fromAccountButton(),
-      title: document.title.slice(0, 80),
-    });
-  };
-
   window.__jsocialProfileReady = function () {
     return !!accountButton();
   };

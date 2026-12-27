@@ -18,6 +18,8 @@ struct AccountDraft: Equatable, Sendable {
     var idleCoolSeconds: Int
     var isMuted: Bool
     var openExternalLinks: Bool
+    /// True on a new account until the user picks a service.
+    var needsServiceChoice = false
 
     static func defaultIconSource(for recipe: Recipe) -> AccountIconSource {
         if recipe.profilePicture { return .profilePicture }
@@ -33,22 +35,7 @@ struct AccountDraft: Equatable, Sendable {
         let recipe = catalog.recipe(id: recipeID)
         let life = recipe.defaults
         let source = defaultIconSource(for: recipe)
-        let kind: AccountIconKind
-        let value: String?
-        switch source {
-        case .profilePicture:
-            kind = .customImage
-            value = "profile"
-        case .serviceIcon:
-            kind = .customImage
-            value = "service"
-        case .monogram:
-            kind = .monogram
-            value = nil
-        case .customImage, .sfSymbol:
-            kind = .customImage
-            value = nil
-        }
+        let (kind, value) = iconKindAndValue(for: source)
         return AccountDraft(
             recipeID: recipe.id,
             shortLabel: "",
@@ -69,6 +56,77 @@ struct AccountDraft: Equatable, Sendable {
             isMuted: false,
             openExternalLinks: recipe.openExternalLinks
         )
+    }
+
+    private static func iconKindAndValue(for source: AccountIconSource) -> (AccountIconKind, String?) {
+        switch source {
+        case .profilePicture: (.customImage, "profile")
+        case .serviceIcon: (.customImage, "service")
+        case .monogram: (.monogram, nil)
+        case .customImage, .sfSymbol: (.customImage, nil)
+        }
+    }
+
+    /// A new account with no service picked yet; nothing is valid until `chooseService`.
+    static func blank(
+        catalog: RecipeCatalog = .shared,
+        preferences: AppPreferences = PreferencesStore.shared.current
+    ) -> AccountDraft {
+        var draft = new(catalog: catalog, preferences: preferences)
+        draft.shortLabel = ""
+        draft.defaultURLString = ""
+        draft.needsServiceChoice = true
+        return draft
+    }
+
+    /// The service that opens any website has no useful start page of its own.
+    static func needsWebAddress(recipeID: String) -> Bool {
+        recipeID == RecipeID.custom
+    }
+
+    /// `base`, or `base 2`, `base 3`… when that name is already used (case and spaces ignored).
+    static func uniqueLabel(_ base: String, existingLabels: [String]) -> String {
+        let taken = Set(existingLabels.map {
+            $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        })
+        guard taken.contains(base.lowercased()) else { return base }
+        var number = 2
+        while taken.contains("\(base) \(number)".lowercased()) { number += 1 }
+        return "\(base) \(number)"
+    }
+
+    /// Picks the service for a new account and fills in everything else from it,
+    /// so the draft can be saved straight away (Custom still needs a web address).
+    /// A name or icon the user changed is kept.
+    mutating func chooseService(
+        _ newRecipeID: String,
+        existingLabels: [String],
+        catalog: RecipeCatalog = .shared,
+        preferences: AppPreferences = PreferencesStore.shared.current
+    ) {
+        let previous = catalog.recipe(id: recipeID)
+        let recipe = catalog.recipe(id: newRecipeID)
+        let nameIsAutomatic = needsServiceChoice
+            || trimmedShortLabel.isEmpty
+            || trimmedShortLabel == Self.uniqueLabel(previous.displayName, existingLabels: existingLabels)
+        let iconIsAutomatic = needsServiceChoice
+            || iconSource == Self.defaultIconSource(for: previous)
+            || (iconSource == .serviceIcon && recipe.iconSlug == nil)
+            || (iconSource == .profilePicture && !recipe.profilePicture)
+
+        recipeID = recipe.id
+        needsServiceChoice = false
+        applyRecipeDefaults(catalog: catalog, preferences: preferences)
+        if Self.needsWebAddress(recipeID: recipe.id) {
+            defaultURLString = ""
+        }
+        if nameIsAutomatic {
+            shortLabel = Self.uniqueLabel(recipe.displayName, existingLabels: existingLabels)
+        }
+        if iconIsAutomatic {
+            iconSource = Self.defaultIconSource(for: recipe)
+            (iconKind, iconValue) = Self.iconKindAndValue(for: iconSource)
+        }
     }
 
     static func from(_ account: Account) -> AccountDraft {
@@ -107,9 +165,23 @@ struct AccountDraft: Equatable, Sendable {
         return trimmedIconSlug ?? catalog.recipe(id: recipeID).iconSlug?.lowercased()
     }
 
-    func validatedURL(catalog: RecipeCatalog = .shared) -> URL? {
+    /// Whether the typed address begins with a scheme such as `https://`. A `://` later on,
+    /// for example inside a query string, does not count.
+    private var typedScheme: Bool {
+        defaultURLString.trimmingCharacters(in: .whitespacesAndNewlines)
+            .prefixMatch(of: /[A-Za-z][A-Za-z0-9+.\-]*:\/\//) != nil
+    }
+
+    /// The typed address, with https:// added when the user left it out.
+    private var typedWebAddress: String {
         let raw = defaultURLString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: raw),
+        return raw.isEmpty || typedScheme ? raw : "https://" + raw
+    }
+
+    func validatedURL(catalog: RecipeCatalog = .shared) -> URL? {
+        let addsScheme = !typedScheme
+        guard let url = URL(string: typedWebAddress),
+              !addsScheme || url.host()?.contains(".") == true,
               AccountWebViewManager.isPersistable(url, recipeID: recipeID, catalog: catalog)
         else {
             return nil
@@ -137,15 +209,39 @@ struct AccountDraft: Equatable, Sendable {
     }
 
     var isValid: Bool {
-        guard !trimmedShortLabel.isEmpty, validatedURL() != nil else {
-            return false
+        problems.isEmpty
+    }
+
+    /// Everything that keeps Save disabled, in the order the fields appear.
+    /// Service icon and Profile picture images arrive after saving, so they never block it.
+    var problems: [AccountDraftProblem] {
+        if needsServiceChoice {
+            return [.missingService]
         }
-        if iconSource == .customImage {
-            return pendingIconFileURL != nil || hasStoredCustomIcon
+        var found: [AccountDraftProblem] = []
+        if trimmedShortLabel.isEmpty {
+            found.append(.missingShortLabel)
         }
-        // Service icon and Profile picture fetch asynchronously after save —
-        // no image required at submit time.
-        return true
+        if let urlProblem = startURLProblem {
+            found.append(urlProblem)
+        }
+        if iconSource == .serviceIcon, let slug = trimmedIconSlug, !ServiceIconSlug.isValid(slug) {
+            found.append(.invalidIconSlug)
+        }
+        if iconSource == .customImage, pendingIconFileURL == nil, !hasStoredCustomIcon {
+            found.append(.missingCustomImage)
+        }
+        return found
+    }
+
+    private var startURLProblem: AccountDraftProblem? {
+        guard validatedURL() == nil else { return nil }
+        guard let url = URL(string: typedWebAddress),
+              url.host()?.contains(".") == true || typedScheme,
+              let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              url.host != nil
+        else { return .invalidStartURL }
+        return .startURLNotAllowed
     }
 
     mutating func applyRecipeDefaults(
@@ -166,6 +262,32 @@ struct AccountDraft: Equatable, Sendable {
         )
         if iconKind == .sfSymbol {
             iconValue = recipe.iconSymbol
+        }
+    }
+}
+
+enum AccountDraftProblem: Equatable, Sendable {
+    case missingService
+    case missingShortLabel
+    case invalidStartURL
+    case startURLNotAllowed
+    case invalidIconSlug
+    case missingCustomImage
+
+    var hint: String {
+        switch self {
+        case .missingService:
+            "Pick a service."
+        case .missingShortLabel:
+            "Enter a name, like Work or Personal."
+        case .invalidStartURL:
+            "Enter a web address, like example.com"
+        case .startURLNotAllowed:
+            "This address does not open the service. Use the address you sign in at."
+        case .invalidIconSlug:
+            "Icon names use only lowercase letters, digits and _, like gmail."
+        case .missingCustomImage:
+            "Choose an image, or pick another icon."
         }
     }
 }

@@ -24,7 +24,7 @@ Needs macOS 15.6 or newer on an Apple-silicon Mac.
 
 - **Many accounts, one window.** Several Gmail, Instagram and WhatsApp logins side by side, each in its own private profile. Any other website works as a Custom account.
 - **Unread at a glance.** A badge per account, a total on the Dock icon, and a notification with sound when something new arrives.
-- **No bundled browser.** It uses the web engine already built into macOS. You choose per account whether it stays loaded, sleeps when idle, or only checks every few minutes.
+- **No bundled browser.** It uses the web engine already built into macOS. You choose per account whether it stays loaded (Always warm), sleeps when idle (Smart warm), or only checks every few minutes (Scheduled check).
 - **Tries not to mark chats as read.** Background accounts are checked for new messages without opening your chats. This is best effort: a service can still mark a message as read.
 - **Private by design.** Your logins stay in the system's own web storage. The app's own files hold no passwords or message text, and you always log in yourself.
 - **Yours to change.** Each service is a small folder of settings and scripts, so you can adjust one or add your own without rebuilding the app.

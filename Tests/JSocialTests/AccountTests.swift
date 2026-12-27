@@ -6,13 +6,15 @@ import Testing
 struct AccountTests {
     @Test
     func encodeDecodeRoundTrip() throws {
-        let account = Account(
+        var account = Account(
             recipeID: RecipeID.instagram,
             shortLabel: "Client A",
             defaultURL: URL(string: "https://www.instagram.com/direct/inbox/")!,
             unreadCount: 3,
             sortOrder: 1
         )
+        account.countOnlyNotified = 2
+        account.recentActivityKey = "ra1\n0123456789abcdef"
 
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .secondsSince1970
@@ -32,6 +34,8 @@ struct AccountTests {
         #expect(decoded.unreadCount == account.unreadCount)
         #expect(decoded.notifiedUnreadCount == account.notifiedUnreadCount)
         #expect(decoded.notifiedActivityKey == account.notifiedActivityKey)
+        #expect(decoded.countOnlyNotified == account.countOnlyNotified)
+        #expect(decoded.recentActivityKey == account.recentActivityKey)
         #expect(decoded.isMuted == account.isMuted)
         #expect(decoded.sortOrder == account.sortOrder)
         #expect(decoded.keepAlivePolicy == .smartWarm)
@@ -72,6 +76,8 @@ struct AccountTests {
         #expect(decoded.idleCoolSeconds == AccountKeepAliveLimits.defaultIdleCoolSeconds)
         #expect(decoded.notifiedUnreadCount == 0)
         #expect(decoded.notifiedActivityKey == nil)
+        #expect(decoded.countOnlyNotified == nil)
+        #expect(decoded.recentActivityKey == nil)
     }
 
     @Test
@@ -110,13 +116,6 @@ struct AccountTests {
     }
 
     @Test
-    func smartWarmDoesNotScheduleBackgroundWakeWhenCold() {
-        #expect(AccountKeepAlivePolicy.alwaysWarm.schedulesBackgroundWakeWhenCold)
-        #expect(AccountKeepAlivePolicy.scheduledCheck.schedulesBackgroundWakeWhenCold)
-        #expect(!AccountKeepAlivePolicy.smartWarm.schedulesBackgroundWakeWhenCold)
-    }
-
-    @Test
     func idleCoolPresetsMatchKeepLoadedLadder() {
         #expect(AccountKeepAliveLimits.idleCoolPresetsSeconds == [
             300, 600, 900, 1_800,
@@ -148,6 +147,26 @@ struct AccountTests {
     }
 
     @Test
+    func missingGroupDatesAndProfileDecodeWithSafeDefaults() throws {
+        let json = """
+        {
+          "id": "AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA",
+          "recipeID": "whatsApp",
+          "shortLabel": "Old",
+          "defaultURL": "https://web.whatsapp.com/"
+        }
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let before = Date()
+        let decoded = try decoder.decode(Account.self, from: Data(json.utf8))
+        #expect(decoded.groupID == RecipeCatalog.shared.recipe(id: RecipeID.whatsApp).groupId)
+        #expect(decoded.createdAt >= before)
+        #expect(decoded.updatedAt >= before)
+        #expect(decoded.shortLabel == "Old")
+    }
+
+    @Test
     func legacyColdOnLeaveDecodesAsScheduledPreservingInterval() throws {
         let json = """
         {
@@ -171,14 +190,6 @@ struct AccountTests {
         let decoded = try decoder.decode(Account.self, from: Data(json.utf8))
         #expect(decoded.keepAlivePolicy == .scheduledCheck)
         #expect(decoded.checkIntervalSeconds == 900)
-    }
-
-    @Test
-    func seededInstagramAccountsHaveDistinctProfileIDs() {
-        let seeds = AccountStore.seedAccounts()
-        let instagram = seeds.filter { $0.recipeID == RecipeID.instagram }
-        #expect(instagram.count == 2)
-        #expect(instagram[0].profileID != instagram[1].profileID)
     }
 
     @Test

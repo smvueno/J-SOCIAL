@@ -102,9 +102,14 @@ enum UnreadNotifyPolicy {
         next > previous && !isMuted
     }
 
-    /// Single decision for the activity-map notify path.
-    /// Preserves: first seed silent; focus on added lines; count↑ → schedule/keep weak;
-    /// incomplete remount with pending weak kept when count has not dropped.
+    /// Single decision for the activity-map notify path. Each message is announced once:
+    /// - `addedLines` are new to both the baseline and `RecentActivityMemory`.
+    /// - `reappearedLineCount` lines were known and came back (scrolled in, list switched);
+    ///   they explain any count rise in the same snapshot.
+    /// - `countOnlyNotified` is the count a count-only banner already announced; new lines
+    ///   are only news while the count is above it.
+    /// Otherwise: first seed silent; count↑ → schedule/keep weak; incomplete remount with
+    /// pending weak kept when count has not dropped.
     static func activityNotifyDecision(
         isMuted: Bool,
         previousActivity: String?,
@@ -112,11 +117,16 @@ enum UnreadNotifyPolicy {
         unreadCount: Int,
         priorNotified: Int,
         previousBadgeCount: Int,
-        hasPendingWeak: Bool
+        hasPendingWeak: Bool,
+        reappearedLineCount: Int = 0,
+        countOnlyNotified: Int? = nil
     ) -> ActivityNotifyDecision {
         if shouldNotify(isMuted: isMuted, unreadCount: unreadCount, addedLines: addedLines) {
+            if let countOnlyNotified, unreadCount <= countOnlyNotified { return .silent }
             return .focus
         }
+
+        if reappearedLineCount > 0 { return .silent }
 
         // Count↑ with no new activity lines (incomplete scrape, same-chat unread↑).
         // Skip first seed (`previousActivity == nil`) — badge-only.
@@ -137,6 +147,12 @@ enum UnreadNotifyPolicy {
         }
 
         return .silent
+    }
+
+    /// A count-only banner covers at most the unread that is still there.
+    static func countOnlyNotified(_ current: Int?, afterCount count: Int) -> Int? {
+        guard let current, count > 0 else { return nil }
+        return min(current, count)
     }
 
     static func resolveBannerFields(

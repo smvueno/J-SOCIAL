@@ -1,7 +1,6 @@
 import Foundation
 
 struct AppPreferences: Codable, Equatable, Sendable {
-    var schemaVersion: Int
     var maxWarmWebViews: Int
     var chromeVersion: String
     var systemURLSchemes: [String]
@@ -22,7 +21,6 @@ struct AppPreferences: Codable, Equatable, Sendable {
     var showTitleBarStats: Bool
 
     static let `default` = AppPreferences(
-        schemaVersion: 1,
         maxWarmWebViews: 4,
         chromeVersion: "136.0.0.0",
         systemURLSchemes: ["mailto", "tel", "sms", "facetime", "facetime-audio"],
@@ -37,7 +35,6 @@ struct AppPreferences: Codable, Equatable, Sendable {
     )
 
     init(
-        schemaVersion: Int = 1,
         maxWarmWebViews: Int = 4,
         chromeVersion: String = "136.0.0.0",
         systemURLSchemes: [String] = AppPreferences.default.systemURLSchemes,
@@ -50,7 +47,6 @@ struct AppPreferences: Codable, Equatable, Sendable {
         showDockTitles: Bool = true,
         showTitleBarStats: Bool = true
     ) {
-        self.schemaVersion = schemaVersion
         self.maxWarmWebViews = Swift.max(1, maxWarmWebViews)
         self.chromeVersion = chromeVersion
         self.systemURLSchemes = systemURLSchemes
@@ -66,7 +62,6 @@ struct AppPreferences: Codable, Equatable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         let maxSlots = try c.decodeIfPresent(Int.self, forKey: .maxWarmWebViews) ?? Self.default.maxWarmWebViews
         maxWarmWebViews = Swift.max(1, maxSlots)
         chromeVersion = try c.decodeIfPresent(String.self, forKey: .chromeVersion) ?? Self.default.chromeVersion

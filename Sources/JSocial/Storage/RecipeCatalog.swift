@@ -66,17 +66,17 @@ final class RecipeCatalog: @unchecked Sendable {
         return RecipeCatalog(preloaded: built.map, issues: built.issues)
     }
 
-    /// Factory defaults, then bundle recipes, then overlay recipes (later wins by id).
+    /// Custom, then bundle recipes, then overlay recipes (later wins by id).
     private static func buildMap(
         bundleRecipes: URL?,
         overlay: URL?,
         fileManager: FileManager
     ) -> (map: [String: Recipe], issues: [RecipeLoadIssue]) {
-        var map = Dictionary(uniqueKeysWithValues: Recipe.factoryDefaults.map { ($0.id, $0) })
+        var map = [RecipeID.custom: Recipe.fallbackCustom]
         var allIssues: [RecipeLoadIssue] = []
-        for directory in [bundleRecipes, overlay] {
+        for (directory, scriptFallback) in [(bundleRecipes, nil), (overlay, bundleRecipes)] {
             guard let directory else { continue }
-            let loaded = loadRecipes(in: directory, fileManager: fileManager)
+            let loaded = loadRecipes(in: directory, scriptFallback: scriptFallback, fileManager: fileManager)
             for recipe in loaded.recipes { map[recipe.id] = recipe }
             allIssues.append(contentsOf: loaded.issues)
         }
@@ -145,6 +145,11 @@ final class RecipeCatalog: @unchecked Sendable {
         }
         if shared.isEmpty { return recipe }
         return shared + "\n" + recipe
+    }
+
+    /// Whether the recipe folder itself has `unread.js` (overlay or bundle), not only the shared watch.
+    func hasOwnUnreadScript(forRecipeID recipeID: String, fileManager: FileManager = .default) -> Bool {
+        readRecipeScript(folder: recipeID, fileName: "unread.js", fileManager: fileManager) != nil
     }
 
     /// Optional per-recipe `optimize.js` (experiment / lite patches). Overlay wins.
@@ -236,8 +241,10 @@ final class RecipeCatalog: @unchecked Sendable {
         return nil
     }
 
+    /// `scriptFallback`: bundled recipes folder whose scripts an overlay of the same id uses at runtime.
     private static func loadRecipes(
         in directory: URL?,
+        scriptFallback: URL?,
         fileManager: FileManager
     ) -> (recipes: [Recipe], issues: [RecipeLoadIssue]) {
         guard let directory else { return ([], []) }
@@ -270,10 +277,16 @@ final class RecipeCatalog: @unchecked Sendable {
                 issues.append(RecipeLoadIssue(folder: folderName, reason: "could not read recipe.json"))
                 continue
             }
-            guard var recipe = try? decoder.decode(Recipe.self, from: data) else {
-                issues.append(RecipeLoadIssue(folder: folderName, reason: "invalid recipe.json"))
+            let decoded: Recipe
+            do {
+                decoded = try decoder.decode(Recipe.self, from: data)
+            } catch {
+                issues.append(
+                    RecipeLoadIssue(folder: folderName, reason: "invalid recipe.json: \(describe(error))")
+                )
                 continue
             }
+            var recipe = decoded
             if recipe.id.isEmpty {
                 recipe.id = folderName
             } else if recipe.id != folderName {
@@ -286,7 +299,12 @@ final class RecipeCatalog: @unchecked Sendable {
             }
             if recipe.profilePicture {
                 let pic = folder.appendingPathComponent("profilePicture.js", isDirectory: false)
-                if !fileManager.fileExists(atPath: pic.path) {
+                let bundled = scriptFallback?
+                    .appendingPathComponent(recipe.id, isDirectory: true)
+                    .appendingPathComponent("profilePicture.js", isDirectory: false)
+                if !fileManager.fileExists(atPath: pic.path),
+                   !(bundled.map { fileManager.fileExists(atPath: $0.path) } ?? false)
+                {
                     issues.append(
                         RecipeLoadIssue(
                             folder: folderName,
@@ -298,5 +316,29 @@ final class RecipeCatalog: @unchecked Sendable {
             recipes.append(recipe)
         }
         return (recipes, issues)
+    }
+
+    /// Field path and reason from a decoding failure, for Diagnostics.
+    private static func describe(_ error: Error) -> String {
+        func path(_ keys: [CodingKey]) -> String {
+            let text = keys.map { key in
+                key.intValue.map { "[\($0)]" } ?? key.stringValue
+            }
+            .joined(separator: ".")
+            .replacingOccurrences(of: ".[", with: "[")
+            return text.isEmpty ? "top level" : text
+        }
+        guard let error = error as? DecodingError else { return error.localizedDescription }
+        switch error {
+        case .keyNotFound(let key, let context):
+            return "\(path(context.codingPath + [key])): missing"
+        case .typeMismatch(_, let context), .valueNotFound(_, let context):
+            return "\(path(context.codingPath)): \(context.debugDescription)"
+        case .dataCorrupted(let context):
+            let underlying = (context.underlyingError as NSError?)?.userInfo[NSDebugDescriptionErrorKey] as? String
+            return "\(path(context.codingPath)): \(underlying ?? context.debugDescription)"
+        @unknown default:
+            return error.localizedDescription
+        }
     }
 }

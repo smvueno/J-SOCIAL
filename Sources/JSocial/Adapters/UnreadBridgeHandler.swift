@@ -1,8 +1,8 @@
 import Foundation
 import WebKit
 
-/// Allowlisted message handler: only `jsocialUnread` with
-/// `{count, sender?, preview?, activityKey?, dump?}` (matches `UnreadSnapshot` parser).
+/// Allowlisted message handler, main frame only: `jsocialUnread` with
+/// `{count, sender?, preview?, activityKey?}` (matches `UnreadSnapshot` parser; other keys are ignored).
 final class UnreadBridgeHandler: NSObject, WKScriptMessageHandler {
     static let name = "jsocialUnread"
 
@@ -17,7 +17,7 @@ final class UnreadBridgeHandler: NSObject, WKScriptMessageHandler {
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        guard message.name == Self.name else { return }
+        guard message.name == Self.name, message.frameInfo.isMainFrame else { return }
         guard let snapshot = UnreadSnapshot.parseJSONObject(message.body)
             ?? UnreadSnapshot.parseJSONString(message.body)
         else { return }

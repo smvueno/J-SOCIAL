@@ -27,6 +27,12 @@ enum ProfilePictureAcceptPolicy {
             && ["heic", "heix", "heif", "mif1", "avif"].contains(brand)
     }
 
+    /// Category logged when the bridge drops a picture; `nil` when it is accepted.
+    static func rejectionReason(for data: Data) -> String? {
+        if !isWithinSizeCap(byteCount: data.count) { return "too-large" }
+        return isAllowedImage(data) ? nil : "not-image"
+    }
+
     /// https only, no userinfo, host not loopback/private/link-local/local.
     /// Also the check applied to every redirect target.
     static func isAllowedFetchURL(_ url: URL) -> Bool {
@@ -80,10 +86,11 @@ enum ProfilePictureAcceptPolicy {
         return false
     }
 
-    static func shouldAccept(byteCount: Int, recipeMinBytes: Int?) -> Bool {
-        if byteCount < globalMinBytes { return false }
-        if let recipeMinBytes, byteCount < recipeMinBytes { return false }
-        return true
+    /// `"too-small"` below the global floor or the recipe's `minProfilePictureBytes`; `nil` when the size is fine.
+    static func sizeRejectionReason(byteCount: Int, recipeMinBytes: Int?) -> String? {
+        if byteCount < globalMinBytes { return "too-small" }
+        if let recipeMinBytes, byteCount < recipeMinBytes { return "too-small" }
+        return nil
     }
 
     /// Capture may always refresh the on-disk profile file; the dock only shows

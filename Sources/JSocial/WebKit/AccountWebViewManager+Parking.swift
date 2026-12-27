@@ -186,9 +186,6 @@ extension AccountWebViewManager {
         let nudgeSucceededOrPrior = WebViewLayoutNudge.wasPreviouslyNudged(webView)
 
         guard ParkSettlePolicy.mayMarkSettled(
-            isParked: true,
-            isActive: false,
-            isEphemeral: false,
             loadReady: loadReady,
             hasUsableBounds: hasUsableBounds,
             nudgeSucceededOrPrior: nudgeSucceededOrPrior

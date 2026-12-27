@@ -47,7 +47,7 @@ Part of every change, not a separate chore:
 
 ## Public and private
 
-Work happens in a private repository. Only the files on the `ALLOW` list in `scripts/publish-public.sh` reach the public repository, after a leak gate, and `site/` becomes the web page. A new top-level file or doc stays private until it is added to `ALLOW`. A public doc must not link to a private one: the gate fails. Before a release, run `./scripts/publish-public.sh --dry-run <empty folder>`. Steps: [docs/releasing.md](docs/releasing.md).
+Work happens in a private repository. Only the files on the `ALLOW` list in `scripts/publish-public.sh` reach the public repository, after a leak gate, and `site/` becomes the web page. A new top-level file or doc stays private until it is added to `ALLOW`. A public doc must not link to a private one: the gate fails. Before a release, run `./scripts/publish-public.sh --dry-run <empty folder>` (that script exists in the private repository only). Steps: [docs/releasing.md](docs/releasing.md).
 
 ## The owner
 

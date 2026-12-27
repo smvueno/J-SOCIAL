@@ -209,37 +209,6 @@
     return false;
   }
 
-  window.__jsocialDumpProfileCandidates = function () {
-    var rail = railRoot();
-    var candidates = [];
-    function push(source, el, url) {
-      candidates.push({
-        source: source,
-        tag: el && el.tagName,
-        label: el ? labelOf(el).slice(0, 80) : '',
-        testid: el ? el.getAttribute('data-testid') || '' : '',
-        forbidden: el ? inForbiddenZone(el) : true,
-        real: isRealAvatarURL(url),
-        url: url ? String(url).slice(0, 120) : null,
-      });
-    }
-    if (rail) {
-      var labeled = rail.querySelectorAll('[aria-label], [data-navbar-item], button');
-      for (var j = 0; j < labeled.length; j++) {
-        push('rail-label', labeled[j], urlFrom(labeled[j]));
-      }
-    }
-    push('fromRail', null, fromRail());
-    push('fromSideHeader', null, fromSideHeader());
-    push('fromDrawer', null, fromOpenDrawer());
-    return JSON.stringify({
-      hasRail: !!rail,
-      title: document.title.slice(0, 80),
-      pick: fromRail() || fromSideHeader() || fromOpenDrawer(),
-      candidates: candidates.slice(0, 40),
-    });
-  };
-
   window.__jsocialProfileReady = function () {
     // Don't claim ready on UI assets — wait for a real avatar or open drawer on refresh.
     return !!(fromRail() || fromSideHeader() || fromOpenDrawer());

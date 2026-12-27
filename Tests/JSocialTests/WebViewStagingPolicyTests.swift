@@ -84,12 +84,6 @@ struct WebViewStagingPolicyTests {
     }
 
     @Test
-    func unconstrainedParkFrameReturnsProposedUnchanged() {
-        let proposed = CGRect(x: -20_000, y: -18_000, width: 1100, height: 800)
-        #expect(WebViewStagingPolicy.unconstrainedParkFrame(proposed) == proposed)
-    }
-
-    @Test
     func parkFrameIntersectsAnyScreenDetectsOverlap() {
         let screens = [
             CGRect(x: 0, y: 0, width: 1920, height: 1080),

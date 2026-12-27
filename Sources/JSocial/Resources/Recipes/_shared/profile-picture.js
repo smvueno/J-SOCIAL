@@ -11,7 +11,9 @@
  * Swift side via `webkit.messageHandlers.jsocialProfile`.
  *
  * Only one picture is captured per account load (subsequent ones are ignored
- * unless the recipe re-installs via `__jsocialResetProfileWatch`).
+ * unless the recipe re-installs via `__jsocialResetProfileWatch`). When the app
+ * rejects a picture it calls `__jsocialProfileRejected()`, which allows up to
+ * three more attempts, each after a longer wait.
  */
 (function () {
   if (window.__jsocialProfileWatchInstalled) return;
@@ -72,17 +74,64 @@
     return null;
   };
 
+  function hasBridge() {
+    return !!(
+      window.webkit &&
+      webkit.messageHandlers &&
+      webkit.messageHandlers.jsocialProfile
+    );
+  }
+
   function postPicture(dataURL) {
-    try {
-      if (
-        window.webkit &&
-        webkit.messageHandlers &&
-        webkit.messageHandlers.jsocialProfile
-      ) {
-        webkit.messageHandlers.jsocialProfile.postMessage({ dataURL: dataURL });
-        window.__jsocialProfileCaptured = true;
+    webkit.messageHandlers.jsocialProfile.postMessage({ dataURL: dataURL });
+    window.__jsocialProfileCaptured = true;
+  }
+
+  async function fetchAsDataURL(url) {
+    var resp = await fetch(url, { credentials: 'include' });
+    if (!resp.ok) throw new Error('http-' + resp.status);
+    var blob = await resp.blob();
+    return await new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onloadend = function () {
+        resolve(String(reader.result));
+      };
+      reader.onerror = function () {
+        reject(new Error('read'));
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  /** One capture attempt; resolves to a short status for the debug log. */
+  async function captureOnce(opts) {
+    if (typeof window.__jsocialFetchProfilePicture !== 'function') return 'no-fn';
+    var result = await window.__jsocialFetchProfilePicture(opts);
+    if (!result) return 'no-url';
+    if (!hasBridge()) return 'no-bridge';
+    var original = String(result);
+    if (original.indexOf('data:image/') === 0) {
+      postPicture(original);
+      return 'ok-data';
+    }
+    if (!/^https?:\/\//i.test(original)) return 'bad-url';
+    var upgraded = original;
+    if (typeof window.__jsocialUpgradeAvatarURL === 'function') {
+      upgraded = window.__jsocialUpgradeAvatarURL(original);
+    }
+    var urls = upgraded === original ? [original] : [upgraded, original];
+    var lastErr = '';
+    for (var i = 0; i < urls.length; i++) {
+      try {
+        postPicture(await fetchAsDataURL(urls[i]));
+        return i === 0 ? 'ok-fetch' : 'ok-fetch-fallback';
+      } catch (e) {
+        lastErr = e && e.message ? e.message : String(e);
       }
-    } catch (e) {}
+    }
+    // CDN often blocks page fetch (CORS) while <img> still loads: Swift downloads the URL.
+    postPicture(original);
+    return 'ok-url:' + lastErr;
   }
 
   var captureInFlight = false;
@@ -92,56 +141,25 @@
     captureInFlight = true;
     try {
       await captureOnce();
+    } catch (e) {
     } finally {
       captureInFlight = false;
     }
   }
 
-  async function captureOnce() {
-    try {
-      if (typeof window.__jsocialFetchProfilePicture !== 'function') return;
-      var result = await window.__jsocialFetchProfilePicture();
-      if (!result) return;
-      var value = String(result);
-      if (value.indexOf('data:image/') === 0) {
-        postPicture(value);
-        return;
-      }
-      if (/^https?:\/\//i.test(value)) {
-        var original = value;
-        var upgraded = original;
-        // Same rules as manual refetch: always call recipe hook; WA no-ops there.
-        if (typeof window.__jsocialUpgradeAvatarURL === 'function') {
-          upgraded = window.__jsocialUpgradeAvatarURL(original);
-        }
-        var urls = upgraded === original ? [original] : [upgraded, original];
-        for (var i = 0; i < urls.length; i++) {
-          try {
-            var resp = await fetch(urls[i], { credentials: 'include' });
-            if (!resp.ok) continue;
-            var blob = await resp.blob();
-            var reader = new FileReader();
-            await new Promise(function (resolve) {
-              reader.onloadend = function () {
-                if (typeof reader.result === 'string') postPicture(reader.result);
-                resolve();
-              };
-              reader.onerror = function () {
-                resolve();
-              };
-              reader.readAsDataURL(blob);
-            });
-            return;
-          } catch (e) {}
-        }
-        // Last resort: Swift-side download (no page cookies).
-        postPicture(original);
-        return;
-      }
-    } catch (e) {}
-  }
+  /** Manual re-fetch from the app (Diagnostics / editor); bypasses the in-flight guard. */
+  window.__jsocialCaptureProfileNow = function (opts) {
+    window.__jsocialResetProfileWatch();
+    return captureOnce(opts);
+  };
+
+  var rejectedCount = 0;
+  var retryNotBefore = 0;
+  var maxRejectedRetries = 3;
+  var rejectedRetryBaseMs = 30000;
 
   function maybeCapture() {
+    if (Date.now() < retryNotBefore) return;
     if (typeof window.__jsocialProfileReady !== 'function') return;
     if (!window.__jsocialProfileReady()) return;
     capture();
@@ -149,6 +167,21 @@
 
   window.__jsocialResetProfileWatch = function () {
     window.__jsocialProfileCaptured = false;
+    rejectedCount = 0;
+    retryNotBefore = 0;
+  };
+
+  window.__jsocialProfileRejected = function () {
+    if (rejectedCount >= maxRejectedRetries) return;
+    rejectedCount += 1;
+    retryNotBefore = Date.now() + rejectedRetryBaseMs * rejectedCount;
+    window.__jsocialProfileCaptured = false;
+    if (
+      window.__jsocialProfileWatchStarted &&
+      !(document.documentElement && document.documentElement.classList.contains('jsocial-frozen'))
+    ) {
+      startProfileBackupInterval();
+    }
   };
 
   var profileBackupIntervalId = null;

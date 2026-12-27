@@ -15,6 +15,18 @@ enum AppPaths: Sendable {
         return dir
     }
 
+    /// Where `applicationSupportDirectory` lives, without creating anything.
+    static func dataFolderLocation(fileManager: FileManager = .default) -> URL {
+        let root = (try? fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: false
+        )) ?? fileManager.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support", isDirectory: true)
+        return root.appendingPathComponent("J-SOCIAL", isDirectory: true)
+    }
+
     static func accountsFileURL(
         fileManager: FileManager = .default
     ) throws -> URL {

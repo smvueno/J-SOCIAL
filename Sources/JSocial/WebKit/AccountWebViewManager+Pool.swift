@@ -3,11 +3,11 @@ import Foundation
 import WebKit
 
 extension AccountWebViewManager {
-    /// Drop smartWarm slots unused past their idle cool (keeps selected + alwaysWarm).
+    /// Drop smartWarm slots off screen past their idle cool (keeps selected + alwaysWarm).
     func evictIdleSmartAccounts(now: Date = Date()) {
         let accounts = Dictionary(uniqueKeysWithValues: accountStore.accounts.map { ($0.id, $0) })
         let victims = WebViewWarmPool.idleCoolVictims(
-            warmIDs: Array(slots.keys),
+            idleSince: slots.mapValues(\.idleSince),
             accounts: accounts,
             activeAccountID: activeAccountID,
             now: now
@@ -20,6 +20,10 @@ extension AccountWebViewManager {
     }
 
     func applyLeavePolicy(for accountID: UUID) {
+        if var slot = slots[accountID] {
+            slot.idleSince = Date()
+            slots[accountID] = slot
+        }
         persistURL(for: accountID)
         applyLeaveOpenConversation(accountID: accountID)
 
@@ -38,16 +42,13 @@ extension AccountWebViewManager {
         let accessTimes = slots.mapValues(\.lastAccessedAt)
         var policies: [UUID: AccountKeepAlivePolicy] = [:]
         for id in slots.keys {
-            if ephemeralAccountIDs.contains(id) {
-                policies[id] = .smartWarm
-            } else {
-                policies[id] = accountStore.account(id: id)?.keepAlivePolicy ?? .smartWarm
-            }
+            policies[id] = accountStore.account(id: id)?.keepAlivePolicy ?? .smartWarm
         }
 
         let victims = WebViewWarmPool.evictionOrder(
             slotAccessTimes: accessTimes,
             policies: policies,
+            ephemeralIDs: Set(slots.filter(\.value.isEphemeral).keys),
             activeAccountID: protectedID,
             capacity: Self.maxWarmSlots
         )

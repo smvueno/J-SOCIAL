@@ -173,26 +173,6 @@
     navCanvasDataURL,
   ];
 
-  window.__jsocialDumpProfileCandidates = function () {
-    var out = {
-      title: (document.title || '').slice(0, 80),
-      path: location.pathname,
-    };
-    for (var i = 0; i < SOURCES.length; i++) {
-      try {
-        var v = SOURCES[i]();
-        out[SOURCES[i].name || 's' + i] = v
-          ? v.indexOf('data:image/') === 0
-            ? 'data'
-            : 'url'
-          : null;
-      } catch (e) {
-        out[SOURCES[i].name || 's' + i] = 'err';
-      }
-    }
-    return JSON.stringify(out);
-  };
-
   window.__jsocialProfileReady = function () {
     for (var i = 0; i < SOURCES.length; i++) {
       try {

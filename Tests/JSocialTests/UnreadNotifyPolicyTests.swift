@@ -324,6 +324,74 @@ struct UnreadNotifyPolicyTests {
     }
 
     @Test
+    func activityDecisionLinesAfterCountOnlyBannerAreTheSameNews() {
+        #expect(
+            UnreadNotifyPolicy.activityNotifyDecision(
+                isMuted: false,
+                previousActivity: "",
+                addedLines: ["Ada=hi"],
+                unreadCount: 1,
+                priorNotified: 1,
+                previousBadgeCount: 1,
+                hasPendingWeak: false,
+                countOnlyNotified: 1
+            ) == .silent
+        )
+    }
+
+    @Test
+    func activityDecisionCountAboveCountOnlyBannerIsNews() {
+        #expect(
+            UnreadNotifyPolicy.activityNotifyDecision(
+                isMuted: false,
+                previousActivity: "",
+                addedLines: ["Bob=yo", "Ada=hi"],
+                unreadCount: 2,
+                priorNotified: 1,
+                previousBadgeCount: 1,
+                hasPendingWeak: false,
+                countOnlyNotified: 1
+            ) == .focus
+        )
+    }
+
+    @Test
+    func activityDecisionKnownLinesComingBackAreSilent() {
+        #expect(
+            UnreadNotifyPolicy.activityNotifyDecision(
+                isMuted: false,
+                previousActivity: "Bob=yo",
+                addedLines: [],
+                unreadCount: 2,
+                priorNotified: 1,
+                previousBadgeCount: 1,
+                hasPendingWeak: true,
+                reappearedLineCount: 1
+            ) == .silent
+        )
+        #expect(
+            UnreadNotifyPolicy.activityNotifyDecision(
+                isMuted: false,
+                previousActivity: "Bob=yo",
+                addedLines: ["Cara=new"],
+                unreadCount: 3,
+                priorNotified: 1,
+                previousBadgeCount: 1,
+                hasPendingWeak: false,
+                reappearedLineCount: 1
+            ) == .focus
+        )
+    }
+
+    @Test
+    func countOnlyNotifiedNeverExceedsUnread() {
+        #expect(UnreadNotifyPolicy.countOnlyNotified(nil, afterCount: 3) == nil)
+        #expect(UnreadNotifyPolicy.countOnlyNotified(2, afterCount: 3) == 2)
+        #expect(UnreadNotifyPolicy.countOnlyNotified(2, afterCount: 1) == 1)
+        #expect(UnreadNotifyPolicy.countOnlyNotified(2, afterCount: 0) == nil)
+    }
+
+    @Test
     func activityDecisionSilentOnFalseBump() {
         #expect(
             UnreadNotifyPolicy.activityNotifyDecision(

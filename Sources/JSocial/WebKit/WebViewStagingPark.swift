@@ -54,11 +54,6 @@ enum WebViewStagingPolicy {
         )
     }
 
-    /// AppKit may try to rescue off-screen frames onto a display; park refuses that.
-    static func unconstrainedParkFrame(_ proposedFrame: CGRect) -> CGRect {
-        proposedFrame
-    }
-
     /// True when the park frame overlaps any screen's frame (should stay false after harden).
     static func parkFrameIntersectsAnyScreen(
         _ frame: CGRect,
@@ -83,7 +78,7 @@ final class WebViewParkWindow: NSWindow {
 
     /// Refuse AppKit's "rescue onto a display" after sleep/wake or screen topology changes.
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
-        WebViewStagingPolicy.unconstrainedParkFrame(frameRect)
+        frameRect
     }
 }
 

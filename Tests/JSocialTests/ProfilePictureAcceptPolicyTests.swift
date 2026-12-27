@@ -6,27 +6,27 @@ import Testing
 struct ProfilePictureAcceptPolicyTests {
     @Test
     func rejectsBelowGlobalFloor() {
-        #expect(!ProfilePictureAcceptPolicy.shouldAccept(byteCount: 500, recipeMinBytes: nil))
-        #expect(!ProfilePictureAcceptPolicy.shouldAccept(byteCount: 1199, recipeMinBytes: 8000))
+        #expect(ProfilePictureAcceptPolicy.sizeRejectionReason(byteCount: 500, recipeMinBytes: nil) == "too-small")
+        #expect(ProfilePictureAcceptPolicy.sizeRejectionReason(byteCount: 1199, recipeMinBytes: 8000) == "too-small")
     }
 
     @Test
     func acceptsAboveGlobalWhenNoRecipeFloor() {
-        #expect(ProfilePictureAcceptPolicy.shouldAccept(byteCount: 1200, recipeMinBytes: nil))
-        #expect(ProfilePictureAcceptPolicy.shouldAccept(byteCount: 5000, recipeMinBytes: nil))
+        #expect(ProfilePictureAcceptPolicy.sizeRejectionReason(byteCount: 1200, recipeMinBytes: nil) == nil)
+        #expect(ProfilePictureAcceptPolicy.sizeRejectionReason(byteCount: 5000, recipeMinBytes: nil) == nil)
     }
 
     @Test
     func recipeFloorRejectsGmailMonogramSized() {
-        #expect(!ProfilePictureAcceptPolicy.shouldAccept(byteCount: 4000, recipeMinBytes: 8000))
-        #expect(ProfilePictureAcceptPolicy.shouldAccept(byteCount: 8000, recipeMinBytes: 8000))
+        #expect(ProfilePictureAcceptPolicy.sizeRejectionReason(byteCount: 4000, recipeMinBytes: 8000) == "too-small")
+        #expect(ProfilePictureAcceptPolicy.sizeRejectionReason(byteCount: 8000, recipeMinBytes: 8000) == nil)
     }
 
     @Test
-    func gmailRecipeDeclaresMinBytes() {
-        let gmail = Recipe.factoryDefaults.first { $0.id == RecipeID.gmail }!
+    func gmailRecipeDeclaresMinBytes() throws {
+        let gmail = try TestSupport.bundledRecipe(RecipeID.gmail)
         #expect(gmail.minProfilePictureBytes == 8000)
-        let ig = Recipe.factoryDefaults.first { $0.id == RecipeID.instagram }!
+        let ig = try TestSupport.bundledRecipe(RecipeID.instagram)
         #expect(ig.minProfilePictureBytes == nil)
     }
 
@@ -37,6 +37,15 @@ struct ProfilePictureAcceptPolicyTests {
         #expect(!ProfilePictureAcceptPolicy.shouldRevealOnDock(iconSource: .sfSymbol))
         #expect(!ProfilePictureAcceptPolicy.shouldRevealOnDock(iconSource: .customImage))
         #expect(!ProfilePictureAcceptPolicy.shouldRevealOnDock(iconSource: .monogram))
+    }
+
+    @Test
+    func rejectionReasonNamesCategory() {
+        let jpeg = Data([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0])
+        #expect(ProfilePictureAcceptPolicy.rejectionReason(for: jpeg) == nil)
+        #expect(ProfilePictureAcceptPolicy.rejectionReason(for: Data("<svg/>".utf8)) == "not-image")
+        let huge = jpeg + Data(count: ProfilePictureAcceptPolicy.maxBytes)
+        #expect(ProfilePictureAcceptPolicy.rejectionReason(for: huge) == "too-large")
     }
 
     @Test

@@ -2,10 +2,6 @@ import AppKit
 import Foundation
 import WebKit
 
-import AppKit
-import Foundation
-import WebKit
-
 @MainActor
 @Observable
 final class AccountWebViewManager: NSObject {
@@ -23,15 +19,19 @@ final class AccountWebViewManager: NSObject {
     var loadContinuations: [UUID: CheckedContinuation<AccountLoadState, Never>] = [:]
     var loadWaitTokens: [UUID: UUID] = [:]
     var unreadCheckNavigatingAccountIDs: Set<UUID> = []
-    var ephemeralAccountIDs: Set<UUID> = []
     /// Per-account coalesce for overlapping background wakes (startup ∥ scheduled).
     var backgroundChecksInFlight: [UUID: Task<UnreadSnapshot?, Never>] = [:]
     /// SPA sites (IG/WA/Gmail) use History API — navigationDelegate often never fires.
     var navigationObservations: [NSKeyValueObservation] = []
 
+    /// Back history of torn-down pages, put back when the page is built again. Never written to disk.
+    var savedPageHistory: [UUID: SavedPageHistory] = [:]
+    /// Pages whose history was put back for a Reload: restoring shows the stored copy,
+    /// so once it is up the page is fetched again.
+    var freshReloadAfterRestore: Set<UUID> = []
+
     var activeAccountID: UUID?
     var loadState: AccountLoadState = .unloaded
-    var lastErrorMessage: String?
     /// Mirrors active web view history — refreshed on navigation / account switch.
     var canGoBack = false
     /// Bumps only when the *active* account’s `WKWebView` instance is replaced so SwiftUI
@@ -55,10 +55,6 @@ final class AccountWebViewManager: NSObject {
     var parkSettledAccountIDs: Set<UUID> = []
     /// Recent `recoverDeadSlot` times — stops content-process death reload storms.
     var recentWebContentRecoverTimes: [UUID: [Date]] = [:]
-    /// After leave-to-list, block `persistURL` from replacing the thread Resume URL with the list.
-    /// Cleared on warm select after restore (and on removeSlot). Keep until then so a late
-    /// leave-to-list commit cannot overwrite lastURL during the restore window.
-    var freezeLastURLAccountIDs: Set<UUID> = []
     /// Bumps on every freeze/thaw request so stale JS completions cannot win the race.
     var pageEnergyGeneration: [UUID: UInt64] = [:]
     /// Last requested soft-freeze vs thaw per account (for stale-completion repair).
@@ -135,10 +131,5 @@ final class AccountWebViewManager: NSObject {
 
     func isWarm(accountID: UUID) -> Bool {
         slots[accountID] != nil
-    }
-
-    /// Debug-only slot access for CPU telemetry sampling.
-    func webViewForDebug(accountID: UUID) -> WKWebView? {
-        slots[accountID]?.webView
     }
 }

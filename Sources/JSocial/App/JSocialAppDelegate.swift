@@ -40,7 +40,7 @@ final class JSocialAppDelegate: NSObject, NSApplicationDelegate {
 
         // Prefer synchronous main-queue callbacks — `Task` would defer restore
         // until after the first visible frame (flicker).
-        let handler: (Notification) -> Void = { [weak self] note in
+        let handler: @Sendable (Notification) -> Void = { [weak self] note in
             guard let window = note.object as? NSWindow else { return }
             MainActor.assumeIsolated {
                 self?.consider(window)
@@ -69,29 +69,6 @@ final class JSocialAppDelegate: NSObject, NSApplicationDelegate {
         for window in NSApp.windows {
             consider(window)
         }
-
-        #if DEBUG
-        let wantsSelfTest =
-            ProcessInfo.processInfo.environment["JSOCIAL_TEST_WINDOW_FRAME"] == "1"
-            || FileManager.default.fileExists(atPath: "/tmp/jsocial-want-frame-test")
-        let wantsVerify =
-            FileManager.default.fileExists(atPath: "/tmp/jsocial-want-frame-verify")
-        let wantsFullscreenProbe =
-            FileManager.default.fileExists(atPath: "/tmp/jsocial-want-frame-fullscreen")
-        if wantsFullscreenProbe {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                Self.runFullscreenNonRestoreProbe()
-            }
-        } else if wantsSelfTest {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                Self.runFrameAutosaveSelfTest()
-            }
-        } else if wantsVerify {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-                Self.runFrameAutosaveVerify()
-            }
-        }
-        #endif
     }
 
     /// Catch the SwiftUI window on the first update ticks, before it stays on screen
@@ -140,7 +117,7 @@ final class JSocialAppDelegate: NSObject, NSApplicationDelegate {
     /// Deminiaturize / order-front an existing main window, or ask SwiftUI to
     /// open a new one when red-X closed it. Does not touch the warm-tab park.
     @discardableResult
-    private func presentMainWindow(from app: NSApplication) -> Bool {
+    func presentMainWindow(from app: NSApplication) -> Bool {
         let window = boundWindow ?? app.windows.first(where: Self.looksLikeMainContentWindow)
         switch MainWindowReopenPolicy.action(
             hasMainWindow: window != nil,
@@ -306,94 +283,4 @@ final class JSocialAppDelegate: NSObject, NSApplicationDelegate {
         guard window.styleMask.contains(.fullScreen) else { return }
         window.toggleFullScreen(nil)
     }
-
-    #if DEBUG
-    /// Agent/manual probe: move+save under the stable name, write a marker, quit.
-    private static func runFrameAutosaveSelfTest() {
-        let dump = NSApp.windows.map { w in
-            "panel=\(w is NSPanel) mask=\(w.styleMask.rawValue) frame=\(NSStringFromRect(w.frame)) title=\(w.title) autosave=\(w.frameAutosaveName)"
-        }.joined(separator: "\n")
-
-        guard let window = NSApp.windows.first(where: looksLikeMainContentWindow) else {
-            let report = "FAIL no main window\nwindows=\(NSApp.windows.count)\n\(dump)"
-            try? report.write(toFile: "/tmp/jsocial-frame-test.txt", atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
-            return
-        }
-
-        _ = window.setFrameAutosaveName(WindowFrameAutosave.name)
-        let target = NSRect(x: 140, y: 160, width: 1000, height: 700)
-        window.setFrame(target, display: true)
-        if !window.isZoomed {
-            window.zoom(nil)
-        }
-        window.saveFrame(usingName: WindowFrameAutosave.name)
-        let descriptor = window.frameDescriptor
-        UserDefaults.standard.set(descriptor, forKey: WindowFrameAutosave.defaultsKey)
-        mirrorDescriptorIntoSwiftUIFrameKeys(descriptor)
-        UserDefaults.standard.synchronize()
-
-        let name = window.frameAutosaveName
-        let defaults = UserDefaults.standard.string(forKey: WindowFrameAutosave.defaultsKey) ?? "missing"
-        let report = [
-            "OK",
-            "frameAutosaveName=\(name)",
-            "defaults=\(defaults)",
-            "frame=\(NSStringFromRect(window.frame))",
-            "zoomed=\(window.isZoomed)",
-            "fullscreen=\(window.styleMask.contains(.fullScreen))",
-            "bundleId=\(Bundle.main.bundleIdentifier ?? "nil")",
-        ].joined(separator: "\n")
-        try? report.write(toFile: "/tmp/jsocial-frame-test.txt", atomically: true, encoding: .utf8)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-            NSApp.terminate(nil)
-        }
-    }
-
-    /// Agent probe: capture restored frame/zoom/fullscreen without mutating, then quit.
-    private static func runFrameAutosaveVerify() {
-        guard let window = NSApp.windows.first(where: looksLikeMainContentWindow) else {
-            try? "FAIL no main window".write(toFile: "/tmp/jsocial-frame-verify.txt", atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
-            return
-        }
-        let report = [
-            "OK",
-            "frame=\(NSStringFromRect(window.frame))",
-            "zoomed=\(window.isZoomed)",
-            "fullscreen=\(window.styleMask.contains(.fullScreen))",
-            "autosave=\(window.frameAutosaveName)",
-            "defaults=\(UserDefaults.standard.string(forKey: WindowFrameAutosave.defaultsKey) ?? "missing")",
-        ].joined(separator: "\n")
-        try? report.write(toFile: "/tmp/jsocial-frame-verify.txt", atomically: true, encoding: .utf8)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
-            NSApp.terminate(nil)
-        }
-    }
-
-    /// Enter fullscreen, persist, quit — next verify launch should be non-fullscreen.
-    private static func runFullscreenNonRestoreProbe() {
-        guard let window = NSApp.windows.first(where: looksLikeMainContentWindow) else {
-            try? "FAIL no main window".write(toFile: "/tmp/jsocial-frame-fullscreen.txt", atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
-            return
-        }
-        if !window.styleMask.contains(.fullScreen) {
-            window.toggleFullScreen(nil)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
-            window.saveFrame(usingName: WindowFrameAutosave.name)
-            let descriptor = window.frameDescriptor
-            UserDefaults.standard.set(descriptor, forKey: WindowFrameAutosave.defaultsKey)
-            mirrorDescriptorIntoSwiftUIFrameKeys(descriptor)
-            UserDefaults.standard.synchronize()
-            let report = [
-                "OK saved while fullscreen=\(window.styleMask.contains(.fullScreen))",
-                "defaults=\(UserDefaults.standard.string(forKey: WindowFrameAutosave.defaultsKey) ?? "missing")",
-            ].joined(separator: "\n")
-            try? report.write(toFile: "/tmp/jsocial-frame-fullscreen.txt", atomically: true, encoding: .utf8)
-            NSApp.terminate(nil)
-        }
-    }
-    #endif
 }

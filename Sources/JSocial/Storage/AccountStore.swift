@@ -4,6 +4,49 @@ struct AccountsDocument: Codable, Equatable, Sendable {
     var accounts: [Account]
 }
 
+/// What went wrong reading the accounts file at launch. The original file is kept at `backupURL`.
+struct AccountsLoadIssue: Equatable, Sendable {
+    enum Kind: Equatable, Sendable {
+        case unreadable
+        case accountsLeftOut(Int)
+    }
+
+    let kind: Kind
+    let backupURL: URL
+}
+
+/// Reads accounts one by one so a record that cannot be read does not take the others with it.
+private struct LenientAccountsDocument: Decodable {
+    let accounts: [Account]
+    let leftOutCount: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case accounts
+    }
+
+    private struct SkippedRecord: Decodable {
+        init(from decoder: Decoder) throws {}
+    }
+
+    init(from decoder: Decoder) throws {
+        var list = try decoder.container(keyedBy: CodingKeys.self).nestedUnkeyedContainer(forKey: .accounts)
+        var kept: [Account] = []
+        var leftOut = 0
+        while !list.isAtEnd {
+            if try list.decodeNil() {
+                leftOut += 1
+            } else if let account = try? list.decode(Account.self) {
+                kept.append(account)
+            } else {
+                _ = try list.decode(SkippedRecord.self)
+                leftOut += 1
+            }
+        }
+        accounts = kept
+        leftOutCount = leftOut
+    }
+}
+
 @MainActor
 @Observable
 final class AccountStore {
@@ -13,6 +56,8 @@ final class AccountStore {
     private let decoder: JSONDecoder
 
     private(set) var accounts: [Account] = []
+    /// Set when the file could not be read in full at launch, until the user has been told.
+    private(set) var loadIssue: AccountsLoadIssue?
 
     init(
         fileURL: URL? = nil,
@@ -25,7 +70,7 @@ final class AccountStore {
         self.encoder.dateEncodingStrategy = .secondsSince1970
         self.decoder = JSONDecoder()
         self.decoder.dateDecodingStrategy = .secondsSince1970
-        try loadOrSeed()
+        try load()
     }
 
     func account(id: UUID) -> Account? {
@@ -40,8 +85,7 @@ final class AccountStore {
     }
 
     func add(_ account: Account) throws {
-        accounts.append(account)
-        try save()
+        try commit(accounts + [account])
         scheduleServiceIconFetchIfNeeded(for: account)
     }
 
@@ -53,8 +97,9 @@ final class AccountStore {
         let previousSlug = accounts[index].iconSlug
         var updated = account
         updated.updatedAt = Date()
-        accounts[index] = updated
-        try save()
+        var next = accounts
+        next[index] = updated
+        try commit(next)
         // Re-fetch when toggling back to Service icon or swapping to a new recipe slug.
         if updated.iconSource == .serviceIcon,
            updated.iconSlug != nil,
@@ -67,8 +112,9 @@ final class AccountStore {
         guard let index = accounts.firstIndex(where: { $0.id == id }) else {
             throw AccountStoreError.accountNotFound(id)
         }
-        accounts.remove(at: index)
-        try save()
+        var next = accounts
+        next.remove(at: index)
+        try commit(next)
         AccountIconStore.deleteAllIcons(for: id, fileManager: fileManager)
     }
 
@@ -100,8 +146,7 @@ final class AccountStore {
     }
 
     func replaceAll(_ accounts: [Account]) throws {
-        self.accounts = accounts
-        try save()
+        try commit(accounts)
     }
 
     /// Applies a SwiftUI-style move, renumbers contiguous `sortOrder` values `0…n-1`, and saves once.
@@ -122,73 +167,59 @@ final class AccountStore {
         try replaceAll(ordered)
     }
 
+    func clearLoadIssue() {
+        loadIssue = nil
+    }
+
     func reload() throws {
-        try loadOrSeed()
+        try load()
     }
 
     // MARK: - Persistence
 
-    private func loadOrSeed() throws {
-        if !fileManager.fileExists(atPath: fileURL.path) {
-            accounts = Self.seedAccounts()
-            try save()
+    private func load() throws {
+        guard fileManager.fileExists(atPath: fileURL.path) else {
+            try commit([])
             return
         }
-
+        let data = try Data(contentsOf: fileURL)
+        let document: LenientAccountsDocument
         do {
-            let data = try Data(contentsOf: fileURL)
-            let document = try decoder.decode(AccountsDocument.self, from: data)
-            accounts = document.accounts
+            document = try decoder.decode(LenientAccountsDocument.self, from: data)
         } catch {
-            let backup = fileURL.deletingLastPathComponent()
-                .appendingPathComponent("\(fileURL.lastPathComponent).corrupt-\(Int(Date().timeIntervalSince1970))")
+            let backup = backupURL()
             try fileManager.moveItem(at: fileURL, to: backup)
-            accounts = Self.seedAccounts()
-            try save()
+            try commit([])
+            loadIssue = AccountsLoadIssue(kind: .unreadable, backupURL: backup)
+            return
         }
+        guard document.leftOutCount > 0 else {
+            accounts = document.accounts
+            return
+        }
+        let backup = backupURL()
+        try fileManager.copyItem(at: fileURL, to: backup)
+        try commit(document.accounts)
+        loadIssue = AccountsLoadIssue(kind: .accountsLeftOut(document.leftOutCount), backupURL: backup)
     }
 
-    private func save() throws {
+    private func backupURL() -> URL {
+        fileURL.deletingLastPathComponent()
+            .appendingPathComponent("\(fileURL.lastPathComponent).corrupt-\(Int(Date().timeIntervalSince1970))")
+    }
+
+    /// Writes first, so the list in memory never shows what the file does not have.
+    private func commit(_ next: [Account]) throws {
+        try write(next)
+        accounts = next
+    }
+
+    private func write(_ accounts: [Account]) throws {
         let directory = fileURL.deletingLastPathComponent()
         try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
         let document = AccountsDocument(accounts: accounts)
         let data = try encoder.encode(document)
         try data.write(to: fileURL, options: [.atomic])
-    }
-
-    nonisolated static func seedAccounts(now: Date = Date()) -> [Account] {
-        let catalog = RecipeCatalog.shared
-        let ig = catalog.recipe(id: RecipeID.instagram)
-        let wa = catalog.recipe(id: RecipeID.whatsApp)
-        return [
-            Account(
-                recipeID: RecipeID.instagram,
-                shortLabel: "Client A",
-                defaultURL: ig.startURL,
-                sortOrder: 0,
-                iconSlug: ig.iconSlug,
-                createdAt: now,
-                updatedAt: now
-            ),
-            Account(
-                recipeID: RecipeID.instagram,
-                shortLabel: "Client B",
-                defaultURL: ig.startURL,
-                sortOrder: 1,
-                iconSlug: ig.iconSlug,
-                createdAt: now,
-                updatedAt: now
-            ),
-            Account(
-                recipeID: RecipeID.whatsApp,
-                shortLabel: "Bookings",
-                defaultURL: wa.startURL,
-                sortOrder: 2,
-                iconSlug: wa.iconSlug,
-                createdAt: now,
-                updatedAt: now
-            ),
-        ]
     }
 }
 

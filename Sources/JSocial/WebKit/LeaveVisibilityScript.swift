@@ -118,21 +118,6 @@ enum LeaveVisibilityScript {
     })()
     """
 
-    /// Soft SPA navigation via `location.assign` (escaped absolute URL string).
-    static func softAssignJS(url: URL) -> String {
-        let escaped = escapeJSSingleQuoted(url.absoluteString)
-        return """
-        (function () {
-          try {
-            location.assign('\(escaped)');
-            return JSON.stringify({ok:true});
-          } catch (e) {
-            return JSON.stringify({ok:false,why:String(e)});
-          }
-        })()
-        """
-    }
-
     /// Recipe mode `stay`: call `__jsocialLeaveAway` (injected leave.js). Fallback no-op JSON.
     static let stayAwayJS = """
     (function () {
@@ -160,32 +145,4 @@ enum LeaveVisibilityScript {
       }
     })()
     """
-
-    /// Run optional recipe `leave.js` then `__jsocialLeaveOpenConversation(listURL)`.
-    /// If the hook is missing, falls through to `location.assign` (same as soft assign).
-    /// Used by `navigateToList` + soft style recipes (not Instagram stay).
-    static func leaveOpenConversationJS(leaveScriptSource: String?, listURL: URL) -> String {
-        let escaped = escapeJSSingleQuoted(listURL.absoluteString)
-        let prelude = leaveScriptSource?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        let prefix = prelude.isEmpty ? "" : "\(prelude)\n"
-        return """
-        \(prefix)(function () {
-          try {
-            if (typeof window.__jsocialLeaveOpenConversation === 'function') {
-              return window.__jsocialLeaveOpenConversation('\(escaped)');
-            }
-            location.assign('\(escaped)');
-            return JSON.stringify({ok:true,how:'assign-fallback'});
-          } catch (e) {
-            return JSON.stringify({ok:false,why:String(e)});
-          }
-        })()
-        """
-    }
-
-    private static func escapeJSSingleQuoted(_ value: String) -> String {
-        value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "'", with: "\\'")
-    }
 }

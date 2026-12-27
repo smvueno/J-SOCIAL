@@ -64,10 +64,8 @@ enum ExternalLinkPolicy {
     static func decision(
         for url: URL,
         account: Account?,
-        isNewWindow: Bool,
         navigationType: NavigationKind,
         targetsSubframe: Bool = false,
-        isUserInitiated: Bool = false,
         recipeHostSuffixes: [String]? = nil,
         catalog: RecipeCatalog = .shared
     ) -> ExternalLinkDecision {
@@ -102,9 +100,7 @@ enum ExternalLinkPolicy {
 
         return offAllowlistDecision(
             navigationType: navigationType,
-            targetsSubframe: targetsSubframe,
-            isNewWindow: isNewWindow,
-            isUserInitiated: isUserInitiated
+            targetsSubframe: targetsSubframe
         )
     }
 
@@ -113,12 +109,8 @@ enum ExternalLinkPolicy {
     /// - everything else (form, redirect, SSO popup `.other`) → in-app
     static func offAllowlistDecision(
         navigationType: NavigationKind,
-        targetsSubframe: Bool = false,
-        isNewWindow: Bool = false,
-        isUserInitiated: Bool = false
+        targetsSubframe: Bool = false
     ) -> ExternalLinkDecision {
-        _ = isNewWindow
-        _ = isUserInitiated
         if targetsSubframe {
             return .allowInApp
         }
@@ -154,21 +146,6 @@ enum ExternalLinkPolicy {
         default:
             return .other
         }
-    }
-
-    /// WebKit gesture signal for SPA taps (Instagram, etc.) that arrive as `.other`.
-    @MainActor
-    static func isUserInitiated(_ navigationAction: WKNavigationAction) -> Bool {
-        switch navigationAction.navigationType {
-        case .linkActivated, .formSubmitted, .formResubmitted:
-            return true
-        default:
-            break
-        }
-        if navigationAction.responds(to: Selector(("_isUserInitiated"))) {
-            return (navigationAction.value(forKey: "_isUserInitiated") as? Bool) ?? false
-        }
-        return false
     }
 }
 

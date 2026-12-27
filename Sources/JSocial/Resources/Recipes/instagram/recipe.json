@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "id": "instagram",
   "displayName": "Instagram",
   "groupId": "instagram",
@@ -7,6 +6,7 @@
   "userAgent": "safari",
   "preferredContentMode": "mobile",
   "prepareMediaCapture": false,
+  "allowsMediaCaptureWithoutAsking": true,
   "hideWebAuthn": true,
   "rejectHostSuffixes": [],
   "openExternalLinks": true,
@@ -20,8 +20,7 @@
     "mode": "stay"
   },
   "unread": {
-    "titleRegex": "^\\((\\d+)\\)",
-    "selectors": []
+    "titleRegex": "^\\((\\d+)\\)"
   },
   "defaults": {
     "keepAlive": "smartWarm",

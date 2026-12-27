@@ -1,5 +1,4 @@
 {
-  "schemaVersion": 1,
   "id": "whatsApp",
   "displayName": "WhatsApp",
   "groupId": "messages",
@@ -7,6 +6,7 @@
   "userAgent": "chrome",
   "preferredContentMode": "desktop",
   "prepareMediaCapture": true,
+  "allowsMediaCaptureWithoutAsking": true,
   "hideWebAuthn": true,
   "rejectHostSuffixes": [],
   "openExternalLinks": true,
@@ -20,11 +20,7 @@
     "mode": "visibility"
   },
   "unread": {
-    "titleRegex": "^\\((\\d+)\\)",
-    "selectors": [
-      "span[aria-label*='unread message']",
-      "[data-testid='icon-unread-count']"
-    ]
+    "titleRegex": "^\\((\\d+)\\)"
   },
   "defaults": {
     "keepAlive": "smartWarm",

@@ -29,7 +29,7 @@ struct ServiceIconSlugReactiveTests {
 
     /// Random slug for each test. Each test cleans up its cache entry on exit.
     private static func uniqueSlug(_ prefix: String) -> String {
-        "\(prefix)-\(UUID().uuidString.prefix(8))"
+        "\(prefix)_\(UUID().uuidString.prefix(8))".lowercased().replacingOccurrences(of: "-", with: "_")
     }
 
     @Test
@@ -222,7 +222,7 @@ struct ServiceIconSlugReactiveTests {
 
     @Test
     func concurrentFetchesOfOneSlugShareOneDownloadAndRender() async throws {
-        let slug = "dedupe-\(UUID().uuidString.prefix(8))".lowercased()
+        let slug = "dedupe_\(UUID().uuidString.prefix(8))".lowercased()
         defer {
             try? ServiceIconCache.pngURL(forSlug: slug).map(FileManager.default.removeItem(at:))
             try? ServiceIconCache.svgURL(forSlug: slug).map(FileManager.default.removeItem(at:))
@@ -259,7 +259,7 @@ struct ServiceIconSlugReactiveTests {
 
     @Test
     func failedRenderClearsInflightSoRetryRuns() async {
-        let slug = "retry-\(UUID().uuidString.prefix(8))".lowercased()
+        let slug = "retry_\(UUID().uuidString.prefix(8))".lowercased()
         defer { try? ServiceIconCache.svgURL(forSlug: slug).map(FileManager.default.removeItem(at:)) }
         let counter = CallCounter()
         let fetcher = ServiceIconFetcher(

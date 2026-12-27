@@ -91,7 +91,7 @@ struct AccountWebViewURLTests {
             defaultURL: inbox,
             lastURL: chat
         )
-        let catalog = RecipeCatalog.make(bundleRecipesDirectory: nil, overlayDirectory: nil)
+        let catalog = TestSupport.bundledCatalog()
         #expect(AccountWebViewManager.preferredURL(for: account) == chat)
         #expect(AccountWebViewManager.unreadCheckURL(for: account, catalog: catalog) == inbox)
     }
@@ -104,10 +104,10 @@ struct AccountWebViewURLTests {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
 
-        var recipe = Recipe(
+        let recipe = Recipe(
             id: "odd",
             displayName: "Odd",
-            groupId: AccountGroup.customID,
+            groupId: "custom",
             startURL: URL(string: "https://example.com/inbox")!,
             userAgent: .chrome,
             iconSymbol: "globe",

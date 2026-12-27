@@ -7,15 +7,12 @@ struct UnreadSnapshot: Equatable, Sendable, Hashable {
     var preview: String?
     /// Unread rows as `Name=subtext` lines (Swift diffs for banners).
     var activityKey: String?
-    /// Optional DOM dump for unread-debug.log (any recipe).
-    var dump: String?
 
     init(
         count: Int,
         sender: String? = nil,
         preview: String? = nil,
-        activityKey: String? = nil,
-        dump: String? = nil
+        activityKey: String? = nil
     ) {
         self.count = max(0, count)
         self.sender = Self.trimmed(sender, limit: 160)
@@ -29,7 +26,6 @@ struct UnreadSnapshot: Equatable, Sendable, Hashable {
         } else {
             self.activityKey = nil
         }
-        self.dump = Self.trimmed(dump, limit: 2000)
     }
 
     /// Human-readable notification body.
@@ -69,8 +65,7 @@ struct UnreadSnapshot: Equatable, Sendable, Hashable {
             count: count,
             sender: dict["sender"] as? String,
             preview: dict["preview"] as? String,
-            activityKey: activityKey,
-            dump: dict["dump"] as? String
+            activityKey: activityKey
         )
     }
 

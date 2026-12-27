@@ -62,6 +62,16 @@
     return line;
   }
 
+  /** How the inbox labels the account's own last message, per page language. */
+  var OWN_MESSAGE_LABELS = ['You', 'あなた'];
+  var ownMessagePattern = new RegExp(
+    '(?:^|:\\s)(?:' + OWN_MESSAGE_LABELS.join('|') + ')\\s*[:：]\\s*'
+  );
+
+  function isOwnMessage(preview) {
+    return !!preview && ownMessagePattern.test(preview);
+  }
+
   function hasBoldText(row) {
     var nodes = row.querySelectorAll('span, div, h2, h3, a');
     for (var i = 0; i < nodes.length; i++) {
@@ -85,7 +95,17 @@
       .filter(Boolean);
   }
 
+  /** Row meta for the current probe pass; the DOM does not change within one pass. */
+  var passMeta = null;
+
   function metaFromRow(row) {
+    if (passMeta && passMeta.has(row)) return passMeta.get(row);
+    var meta = readRowMeta(row);
+    if (passMeta) passMeta.set(row, meta);
+    return meta;
+  }
+
+  function readRowMeta(row) {
     var lines = rawLines(row);
     var sender = null;
     var preview = null;
@@ -115,10 +135,12 @@
       sender === 'Unread' ||
       looksLikeNote;
 
+    var bold = hasBoldText(row);
     var unread =
       !looksLikeChrome &&
       hasTime &&
-      (hasBoldText(row) ||
+      !isOwnMessage(preview) &&
+      (bold ||
         /\d+\s+new\s+messages?/i.test(preview || '') ||
         !!(row.getAttribute('aria-label') || '').match(/unread/i));
 
@@ -126,9 +148,7 @@
       sender: looksLikeChrome ? null : sender,
       preview: looksLikeChrome ? null : preview,
       unread: !!unread,
-      hasTime: hasTime,
-      bold: hasBoldText(row),
-      lines: lines.slice(0, 6)
+      hasTime: hasTime
     };
   }
 
@@ -170,46 +190,21 @@
     return out;
   }
 
-  function dumpInbox(limit) {
-    var rows = threadRows();
-    var parts = [];
-    var n = Math.min(rows.length, limit || 8);
-    for (var i = 0; i < n; i++) {
-      var meta = metaFromRow(rows[i]);
-      parts.push(
-        '#' +
-          i +
-          ' unread=' +
-          meta.unread +
-          ' bold=' +
-          meta.bold +
-          ' sender=' +
-          JSON.stringify(meta.sender) +
-          ' preview=' +
-          JSON.stringify(meta.preview) +
-          ' lines=' +
-          JSON.stringify(meta.lines)
-      );
-    }
-    return (
-      'path=' +
-      location.pathname +
-      ' inbox=' +
-      onInboxList() +
-      ' rows=' +
-      rows.length +
-      ' | ' +
-      parts.join(' || ')
-    );
-  }
-
   window.__jsocialReady = function () {
     return isProbeReady();
   };
 
   window.__jsocialProbeUnread = function () {
     if (!isProbeReady()) return null;
+    passMeta = new Map();
+    try {
+      return probeUnread();
+    } finally {
+      passMeta = null;
+    }
+  };
 
+  function probeUnread() {
     var titleCount = parseTitleCount(document.title || '');
     var threads = collectUnreadThreads();
 
@@ -220,8 +215,7 @@
       var offList = {
         count: titleCount,
         sender: null,
-        preview: null,
-        dump: dumpInbox(4)
+        preview: null
       };
       if (titleCount === 0 && listRows.length > 0) {
         offList.activityKey = '';
@@ -240,8 +234,7 @@
     var payload = {
       count: count,
       sender: top ? top.sender : null,
-      preview: top ? top.preview : null,
-      dump: dumpInbox(6)
+      preview: top ? top.preview : null
     };
 
     // Only publish activityKey with real rows or confident zero — never "".
@@ -251,7 +244,7 @@
       payload.activityKey = '';
     }
     return payload;
-  };
+  }
 
   if (typeof window.__jsocialStartUnreadWatch === 'function') {
     window.__jsocialStartUnreadWatch({ backupMs: 4000, startDelayMs: 1000 });

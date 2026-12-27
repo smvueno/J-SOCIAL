@@ -6,14 +6,14 @@ import Testing
 @MainActor
 struct AccountStoreTests {
     @Test
-    func firstLaunchSeedsThreeAccounts() throws {
+    func firstLaunchStartsWithNoAccounts() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try AccountStore(fileURL: fileURL, fileManager: TestSupport.IsolatedAppSupportFileManager(root: dir))
 
-        #expect(store.accounts.count == 3)
-        #expect(store.orderedAccounts().map(\.shortLabel) == ["Client A", "Client B", "Bookings"])
+        #expect(store.accounts.isEmpty)
         #expect(FileManager.default.fileExists(atPath: fileURL.path))
+        #expect(try AccountStore(fileURL: fileURL).accounts.isEmpty)
     }
 
     @Test
@@ -21,7 +21,7 @@ struct AccountStoreTests {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
 
-        let first = try AccountStore(fileURL: fileURL)
+        let first = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let originalIDs = first.accounts.map(\.id)
 
         var mutated = first.accounts[0]
@@ -37,7 +37,7 @@ struct AccountStoreTests {
     func saveLoadRoundTripPreservesAccounts() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let before = store.orderedAccounts()
 
         let reloaded = try AccountStore(fileURL: fileURL)
@@ -51,7 +51,7 @@ struct AccountStoreTests {
     func stableOrderingBySortOrder() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
 
         var accounts = store.accounts
         accounts[0].sortOrder = 20
@@ -63,27 +63,61 @@ struct AccountStoreTests {
     }
 
     @Test
-    func corruptFileRecoversWithSeedAccounts() throws {
+    func corruptFileIsMovedAsideStartsEmptyAndReportsBackup() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
         try Data("not-json".utf8).write(to: fileURL)
 
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try AccountStore(fileURL: fileURL, fileManager: TestSupport.IsolatedAppSupportFileManager(root: dir))
         let backups = try FileManager.default.contentsOfDirectory(atPath: dir.path)
             .filter { $0.hasPrefix("accounts.json.corrupt-") }
         #expect(backups.count == 1)
         #expect(try Data(contentsOf: dir.appendingPathComponent(backups[0])) == Data("not-json".utf8))
-        #expect(store.accounts.count == 3)
-        #expect(store.accounts.map(\.shortLabel).sorted() == ["Bookings", "Client A", "Client B"])
+        #expect(store.accounts.isEmpty)
+        #expect(store.loadIssue == AccountsLoadIssue(
+            kind: .unreadable,
+            backupURL: dir.appendingPathComponent(backups[0])
+        ))
+        #expect(try AccountStore(fileURL: fileURL).loadIssue == nil)
     }
 
     @Test
-    func missingFileSeedsOnFirstLoad() throws {
+    func oneBadRecordKeepsTheGoodAccountsAndABackup() throws {
         let dir = try TestSupport.temporaryDirectory()
-        let fileURL = dir.appendingPathComponent("missing.json")
-        #expect(!FileManager.default.fileExists(atPath: fileURL.path))
+        let fileURL = dir.appendingPathComponent("accounts.json")
+        let sample = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
+        let good = sample.orderedAccounts()
+        var json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: fileURL)) as? [String: Any])
+        var records = try #require(json["accounts"] as? [Any])
+        records.insert(["id": "not-a-uuid", "shortLabel": "Broken"], at: 1)
+        records.append(NSNull())
+        json["accounts"] = records
+        let original = try JSONSerialization.data(withJSONObject: json)
+        try original.write(to: fileURL)
 
+        let store = try AccountStore(fileURL: fileURL, fileManager: TestSupport.IsolatedAppSupportFileManager(root: dir))
+
+        #expect(store.orderedAccounts().map(\.id) == good.map(\.id))
+        let backups = try FileManager.default.contentsOfDirectory(atPath: dir.path)
+            .filter { $0.hasPrefix("accounts.json.corrupt-") }
+        #expect(backups.count == 1)
+        #expect(try Data(contentsOf: dir.appendingPathComponent(backups[0])) == original)
+        #expect(store.loadIssue == AccountsLoadIssue(
+            kind: .accountsLeftOut(2),
+            backupURL: dir.appendingPathComponent(backups[0])
+        ))
+        let reopened = try AccountStore(fileURL: fileURL)
+        #expect(reopened.loadIssue == nil)
+        #expect(reopened.orderedAccounts().map(\.id) == good.map(\.id))
+    }
+
+    @Test
+    func cleanLoadReportsNoIssue() throws {
+        let dir = try TestSupport.temporaryDirectory()
+        let fileURL = dir.appendingPathComponent("accounts.json")
+        _ = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let store = try AccountStore(fileURL: fileURL)
+        #expect(store.loadIssue == nil)
         #expect(store.accounts.count == 3)
     }
 
@@ -91,7 +125,7 @@ struct AccountStoreTests {
     func addAndDeleteAccount() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let originalCount = store.accounts.count
 
         let added = Account(
@@ -113,7 +147,7 @@ struct AccountStoreTests {
     func storeDoesNotPersistSecrets() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        _ = try AccountStore(fileURL: fileURL)
+        _ = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let json = try String(contentsOf: fileURL, encoding: .utf8)
         let forbidden = ["password", "cookie", "secret", "token", "credential"]
         for word in forbidden {
@@ -125,7 +159,7 @@ struct AccountStoreTests {
     func reorderAccountsMiddleToEnd() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let before = store.orderedAccounts()
         #expect(before.map(\.shortLabel) == ["Client A", "Client B", "Bookings"])
 
@@ -142,7 +176,7 @@ struct AccountStoreTests {
     func reorderAccountsEndToStart() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let before = store.orderedAccounts()
 
         // Move last (index 2) to start → [Bookings, A, B]
@@ -158,7 +192,7 @@ struct AccountStoreTests {
     func reorderAccountsNoOpSameIndexSkipsSave() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let before = store.orderedAccounts()
         let beforeIDs = before.map(\.id)
         let beforeOrders = before.map(\.sortOrder)
@@ -177,7 +211,7 @@ struct AccountStoreTests {
     func reorderAccountsPersistsAfterReload() throws {
         let dir = try TestSupport.temporaryDirectory()
         let fileURL = dir.appendingPathComponent("accounts.json")
-        let store = try AccountStore(fileURL: fileURL)
+        let store = try TestSupport.storeWithSampleAccounts(fileURL: fileURL)
         let before = store.orderedAccounts()
 
         try store.reorderAccounts(fromOffsets: IndexSet(integer: 0), toOffset: 3)
@@ -189,5 +223,60 @@ struct AccountStoreTests {
         #expect(reloaded.orderedAccounts().map(\.shortLabel) == expectedLabels)
         #expect(reloaded.orderedAccounts().map(\.sortOrder) == [0, 1, 2])
         #expect(reloaded.orderedAccounts().map(\.id) == [before[1].id, before[2].id, before[0].id])
+    }
+}
+
+@Suite("AccountStore failed saves")
+@MainActor
+struct AccountStoreFailedSaveTests {
+    private func makeStoreThatCannotSave() throws -> AccountStore {
+        let root = try TestSupport.temporaryDirectory()
+        let fileURL = root.appendingPathComponent("accounts.json")
+        let store = try AccountStore(
+            fileURL: fileURL,
+            fileManager: TestSupport.IsolatedAppSupportFileManager(root: root)
+        )
+        try store.replaceAll([
+            Account(recipeID: RecipeID.custom, shortLabel: "Kept", defaultURL: URL(string: "https://example.com")!)
+        ])
+        try FileManager.default.removeItem(at: fileURL)
+        try FileManager.default.createDirectory(at: fileURL, withIntermediateDirectories: true)
+        try Data("x".utf8).write(to: fileURL.appendingPathComponent("blocker"))
+        return store
+    }
+
+    @Test
+    func addLeavesListUnchangedWhenSaveFails() throws {
+        let store = try makeStoreThatCannotSave()
+        let before = store.accounts
+        let extra = Account(recipeID: RecipeID.custom, shortLabel: "New", defaultURL: URL(string: "https://example.org")!)
+        #expect(throws: (any Error).self) { try store.add(extra) }
+        #expect(store.accounts == before)
+    }
+
+    @Test
+    func updateLeavesListUnchangedWhenSaveFails() throws {
+        let store = try makeStoreThatCannotSave()
+        let before = store.accounts
+        var changed = before[0]
+        changed.shortLabel = "Renamed"
+        #expect(throws: (any Error).self) { try store.update(changed) }
+        #expect(store.accounts == before)
+    }
+
+    @Test
+    func deleteLeavesListUnchangedWhenSaveFails() throws {
+        let store = try makeStoreThatCannotSave()
+        let before = store.accounts
+        #expect(throws: (any Error).self) { try store.delete(id: before[0].id) }
+        #expect(store.accounts == before)
+    }
+
+    @Test
+    func replaceAllLeavesListUnchangedWhenSaveFails() throws {
+        let store = try makeStoreThatCannotSave()
+        let before = store.accounts
+        #expect(throws: (any Error).self) { try store.replaceAll([]) }
+        #expect(store.accounts == before)
     }
 }

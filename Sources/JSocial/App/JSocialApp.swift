@@ -5,6 +5,7 @@ struct JSocialApp: App {
     @NSApplicationDelegateAdaptor(JSocialAppDelegate.self) private var appDelegate
     @ObservedObject private var preferencesStore = PreferencesStore.shared
     @State private var session: AppSession?
+    @State private var startupError: String?
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -14,6 +15,10 @@ struct JSocialApp: App {
             Group {
                 if let session {
                     MainWindowView(session: session)
+                } else if let startupError {
+                    StartupErrorView(errorDescription: startupError) {
+                        self.startupError = nil
+                    }
                 } else {
                     ProgressView("Starting J-SOCIAL…")
                         .frame(minWidth: 900, minHeight: 640)
@@ -25,7 +30,7 @@ struct JSocialApp: App {
                                 let store = try AccountStore()
                                 self.session = AppSession(accountStore: store)
                             } catch {
-                                // Keep UI alive; store failures surface via empty state.
+                                startupError = error.localizedDescription
                             }
                         }
                 }
@@ -47,6 +52,9 @@ struct JSocialApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unified)
         .commands {
+            AccountCommands(session: session) {
+                appDelegate.presentMainWindow(from: NSApp)
+            }
             CommandGroup(after: .sidebar) {
                 Toggle(
                     "Show Stats",
@@ -64,16 +72,66 @@ struct JSocialApp: App {
 
         Settings {
             TabView {
-                SettingsView(
-                    pinCount: { session?.pinnedAccountCount ?? 0 }
-                )
-                .tabItem { Label("General", systemImage: "gearshape") }
+                SettingsView()
+                    .tabItem { Label("General", systemImage: "gearshape") }
 
                 DiagnosticsView(session: session)
                     .tabItem { Label("Diagnostics", systemImage: "stethoscope") }
             }
             .preferredColorScheme(preferencesStore.current.appearance.preferredColorScheme)
             .frame(width: 440, height: 620)
+        }
+    }
+}
+
+/// File → New Account, the Account menu, and ⌘1 … ⌘9. Everything goes through `AppSession`.
+/// The menu items are views so their reads of the session are observed and the menus stay current.
+private struct AccountCommands: Commands {
+    let session: AppSession?
+    let showMainWindow: () -> Void
+
+    var body: some Commands {
+        CommandGroup(replacing: .newItem) {
+            Button("New Account…") {
+                showMainWindow()
+                session?.requestNewAccount()
+            }
+            .keyboardShortcut("n")
+            .disabled(session == nil)
+        }
+
+        CommandMenu("Account") {
+            AccountMenuItems(session: session)
+        }
+    }
+}
+
+private struct AccountMenuItems: View {
+    let session: AppSession?
+
+    var body: some View {
+        let availability = session?.commandAvailability
+            ?? AppCommandAvailability(hasSelection: false, pageCanGoBack: false)
+
+        Button("Reload Page") { session?.reloadSelectedPage() }
+            .keyboardShortcut("r")
+            .disabled(!availability.canReload)
+        Button("Back") { session?.goBack() }
+            .keyboardShortcut("[")
+            .disabled(!availability.canGoBack)
+        Button("Go to Start Page") { session?.goToStartPage() }
+            .keyboardShortcut("h", modifiers: [.command, .shift])
+            .disabled(!availability.canGoToStartPage)
+
+        if let session {
+            let numbered = AppCommandPolicy.numbered(session.accountStore.orderedAccounts())
+            if !numbered.isEmpty {
+                Divider()
+            }
+            ForEach(numbered, id: \.item.id) { entry in
+                Button(entry.item.title()) { session.selectAccount(number: entry.number) }
+                    .keyboardShortcut(KeyEquivalent(Character(String(entry.number))))
+            }
         }
     }
 }

@@ -14,6 +14,10 @@ struct Account: Identifiable, Equatable, Sendable, Hashable {
     var notifiedUnreadCount: Int
     /// Last activity map already acknowledged for banners (survives restart).
     var notifiedActivityKey: String?
+    /// Unread count a count-only banner announced that no activity map has matched yet.
+    var countOnlyNotified: Int?
+    /// `RecentActivityMemory.stored`: hashes of recently acknowledged activity lines.
+    var recentActivityKey: String?
     var isMuted: Bool
     var sortOrder: Int
     var iconKind: AccountIconKind
@@ -104,6 +108,7 @@ extension Account: Codable {
     enum CodingKeys: String, CodingKey {
         case id, recipeID, serviceKind, shortLabel, groupID, profileID
         case defaultURL, lastURL, unreadCount, notifiedUnreadCount, notifiedActivityKey
+        case countOnlyNotified, recentActivityKey
         case isMuted, sortOrder
         case iconKind, iconValue, iconSource, iconSlug
         case keepAlivePolicy, checkIntervalSeconds
@@ -125,8 +130,10 @@ extension Account: Codable {
             recipeID = RecipeID.custom
         }
         shortLabel = try container.decode(String.self, forKey: .shortLabel)
-        groupID = try container.decode(String.self, forKey: .groupID)
-        profileID = try container.decode(UUID.self, forKey: .profileID)
+        groupID = try container.decodeIfPresent(String.self, forKey: .groupID)
+            ?? RecipeCatalog.shared.recipe(id: recipeID).groupId
+        // A missing profile cannot be recovered: the account keeps its place but needs a new sign-in.
+        profileID = try container.decodeIfPresent(UUID.self, forKey: .profileID) ?? UUID()
         defaultURL = try container.decode(URL.self, forKey: .defaultURL)
         lastURL = try container.decodeIfPresent(URL.self, forKey: .lastURL)
         unreadCount = try container.decodeIfPresent(Int.self, forKey: .unreadCount) ?? 0
@@ -134,6 +141,8 @@ extension Account: Codable {
         notifiedUnreadCount = try container.decodeIfPresent(Int.self, forKey: .notifiedUnreadCount)
             ?? unreadCount
         notifiedActivityKey = try container.decodeIfPresent(String.self, forKey: .notifiedActivityKey)
+        countOnlyNotified = try container.decodeIfPresent(Int.self, forKey: .countOnlyNotified)
+        recentActivityKey = try container.decodeIfPresent(String.self, forKey: .recentActivityKey)
         isMuted = try container.decodeIfPresent(Bool.self, forKey: .isMuted) ?? false
         sortOrder = try container.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
         iconKind = try container.decodeIfPresent(AccountIconKind.self, forKey: .iconKind) ?? .monogram
@@ -155,8 +164,8 @@ extension Account: Codable {
         lastSelectedAt = try container.decodeIfPresent(Date.self, forKey: .lastSelectedAt)
         openExternalLinks = try container.decodeIfPresent(Bool.self, forKey: .openExternalLinks) ?? true
         allowedHostSuffixes = try container.decodeIfPresent([String].self, forKey: .allowedHostSuffixes) ?? []
-        createdAt = try container.decode(Date.self, forKey: .createdAt)
-        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        updatedAt = try container.decodeIfPresent(Date.self, forKey: .updatedAt) ?? createdAt
         _ = try container.decodeIfPresent(String.self, forKey: .displayName)
     }
 
@@ -172,6 +181,8 @@ extension Account: Codable {
         try container.encode(unreadCount, forKey: .unreadCount)
         try container.encode(notifiedUnreadCount, forKey: .notifiedUnreadCount)
         try container.encodeIfPresent(notifiedActivityKey, forKey: .notifiedActivityKey)
+        try container.encodeIfPresent(countOnlyNotified, forKey: .countOnlyNotified)
+        try container.encodeIfPresent(recentActivityKey, forKey: .recentActivityKey)
         try container.encode(isMuted, forKey: .isMuted)
         try container.encode(sortOrder, forKey: .sortOrder)
         try container.encode(iconKind, forKey: .iconKind)

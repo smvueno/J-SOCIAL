@@ -3,15 +3,19 @@ import SwiftUI
 
 struct AccountEditorSheet: View {
     let title: String
-    let showsServicePicker: Bool
     let existingAccountID: UUID?
+    /// Names already used by other accounts, so a new one gets its own.
+    let existingLabels: [String]
     @Binding var draft: AccountDraft
+    /// Why the last Save failed, if it did.
+    let saveError: String?
     let onCancel: () -> Void
     let onSave: () -> Void
     /// Optional hook called when the user switches to Profile picture — drives
     /// `__jsocialFetchProfilePicture()` on the live web view if one is loaded.
-    var onProfileFetch: (() -> Void)? = nil
+    var onProfileFetch: (() -> Void)?
 
+    @State private var isCustomizing: Bool
     @State private var profileHint: String?
     /// Bumped when source changes so SwiftUI remounts the preview and re-reads
     /// the on-disk icon file (the fetcher just dropped a new one).
@@ -21,167 +25,273 @@ struct AccountEditorSheet: View {
 
     private let symbolColumns = [GridItem(.adaptive(minimum: 36), spacing: 8)]
 
+    init(
+        title: String,
+        existingAccountID: UUID?,
+        existingLabels: [String] = [],
+        draft: Binding<AccountDraft>,
+        saveError: String?,
+        onCancel: @escaping () -> Void,
+        onSave: @escaping () -> Void,
+        onProfileFetch: (() -> Void)? = nil
+    ) {
+        self.title = title
+        self.existingAccountID = existingAccountID
+        self.existingLabels = existingLabels
+        self._draft = draft
+        self.saveError = saveError
+        self.onCancel = onCancel
+        self.onSave = onSave
+        self.onProfileFetch = onProfileFetch
+        self._isCustomizing = State(initialValue: existingAccountID != nil)
+    }
+
+    private var isAdding: Bool { existingAccountID == nil }
+    private var needsWebAddress: Bool { AccountDraft.needsWebAddress(recipeID: draft.recipeID) }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(title)
                 .font(.title3.weight(.semibold))
 
             Form {
-                Section("Account") {
-                    if showsServicePicker {
-                        Picker("Service", selection: $draft.recipeID) {
-                            ForEach(RecipeCatalog.shared.allRecipes) { recipe in
-                                Text(recipe.displayName).tag(recipe.id)
-                            }
-                        }
-                        .onChange(of: draft.recipeID) { _, newID in
-                            draft.applyRecipeDefaults()
-                            let recipe = RecipeCatalog.shared.recipe(id: newID)
-                            if draft.iconSource == .serviceIcon && recipe.iconSlug == nil {
-                                draft.iconSource = .monogram
-                            }
-                            if draft.iconSource == .profilePicture && !recipe.profilePicture {
-                                draft.iconSource = .monogram
-                            }
-                        }
-                    } else {
-                        LabeledContent("Service") {
-                            Text(RecipeCatalog.shared.recipe(id: draft.recipeID).displayName)
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-
-                    TextField("Short label", text: $draft.shortLabel)
-                    Text("Shown on the dock and in notifications as Service — Short label.")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                    TextField("Start URL", text: $draft.defaultURLString)
-
-                    Picker("Dock icon", selection: $draft.iconSource) {
-                        Text("Service icon").tag(AccountIconSource.serviceIcon)
-                        Text("Profile picture").tag(AccountIconSource.profilePicture)
-                        Text("Monogram").tag(AccountIconSource.monogram)
-                        Text("SF Symbol").tag(AccountIconSource.sfSymbol)
-                        Text("Custom image").tag(AccountIconSource.customImage)
-                    }
-                    .onChange(of: draft.iconSource) { _, source in
-                        // Never delete on-disk icons while editing — Save owns cleanup.
-                        // Deleting here made profile previews vanish when toggling sources.
-                        applyIconSourceChange(source)
-                    }
-
-                    if let profileHint {
-                        Text(profileHint)
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-
-                    HStack(spacing: 12) {
-                        draftIconPreview
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("Preview")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.secondary)
-                            Text(iconSourceDescription)
-                                .font(.caption2)
-                                .foregroundStyle(.tertiary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        Spacer()
-                        Button("Refresh", action: refreshIcon)
-                            .help("Re-fetch the current source's image")
-                    }
-
-                    if draft.iconSource == .serviceIcon {
-                        TextField("Search brands…", text: $simpleIconsSearch)
-                        simpleIconsPickerResults
-                        TextField("Simple Icons slug", text: $draft.iconSlugText)
-                        Text("Pick from the list or type a slug (e.g. gmail). Leave blank for the recipe default. Index is Simple Icons \(SimpleIconsIndex.pinnedMajor).")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .onChange(of: draft.iconSlugText) { _, _ in
-                                previewTick &+= 1
-                                triggerServiceIconFetch()
-                            }
-                    }
-
-                    if draft.iconSource == .sfSymbol {
-                        LazyVGrid(columns: symbolColumns, spacing: 8) {
-                            ForEach(ServiceIconCatalog.sfSymbolChoices, id: \.self) { symbol in
-                                Button {
-                                    draft.iconValue = symbol
-                                } label: {
-                                    Image(systemName: symbol)
-                                        .font(.system(size: 16))
-                                        .frame(width: 34, height: 34)
-                                        .background {
-                                            RoundedRectangle(cornerRadius: 8)
-                                                .fill(draft.iconValue == symbol
-                                                    ? Color.accentColor.opacity(0.2)
-                                                    : Color.primary.opacity(0.06))
-                                        }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    if draft.iconSource == .customImage {
-                        HStack {
-                            Button("Choose Image…", action: chooseImage)
-                            if draft.pendingIconFileURL != nil || draft.iconValue != nil {
-                                Text(draft.pendingIconFileURL?.lastPathComponent ?? "Saved image")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-                        }
-                        Text("Use your own PNG/JPEG. Stored locally in Application Support.")
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
+                if isAdding {
+                    serviceChoiceSection
                 }
-
-                Section("How it stays ready") {
-                    KeepAliveModeCards(
-                        policy: $draft.keepAlivePolicy,
-                        checkIntervalSeconds: $draft.checkIntervalSeconds,
-                        idleCoolSeconds: $draft.idleCoolSeconds
-                    )
-                }
-
-                Section("Alerts & links") {
-                    Toggle("Mute notifications", isOn: $draft.isMuted)
-                    Text("Badge still updates. No banner or sound while muted.")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
-
-                    Toggle("Open external links in default browser", isOn: $draft.openExternalLinks)
-                    Text("Links outside the Start URL host (and recipe allowlist) open in Safari/Chrome.")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                if !draft.needsServiceChoice {
+                    accountSection
+                    customizeToggleSection
+                    if isCustomizing {
+                        iconSection
+                        Section("How it stays ready") {
+                            KeepAliveModeCards(
+                                policy: $draft.keepAlivePolicy,
+                                checkIntervalSeconds: $draft.checkIntervalSeconds,
+                                idleCoolSeconds: $draft.idleCoolSeconds
+                            )
+                        }
+                        notificationsSection
+                    }
                 }
             }
             .formStyle(.grouped)
+
+            if let saveError {
+                Label(saveError, systemImage: "exclamationmark.triangle.fill")
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
 
             HStack {
                 Spacer()
                 Button("Cancel", action: onCancel)
                     .keyboardShortcut(.cancelAction)
-                Button("Save", action: onSave)
+                Button(isAdding ? "Add" : "Save", action: onSave)
                     .keyboardShortcut(.defaultAction)
+                    .tint(BrandColor.pink)
                     .disabled(!draft.isValid)
             }
         }
         .padding(20)
         .frame(width: 480)
         .task {
+            guard !draft.needsServiceChoice else { return }
             applyIconSourceChange(draft.iconSource, isInitial: true)
         }
         .task(id: draft.iconSource) {
             await watchProfileCaptureIfNeeded()
+        }
+    }
+
+    private var serviceChoiceSection: some View {
+        Section("Service") {
+            ForEach(RecipeCatalog.shared.allRecipes) { recipe in
+                ChoiceCard(
+                    title: recipe.displayName,
+                    detail: AccountDraft.needsWebAddress(recipeID: recipe.id) ? "Any website" : nil,
+                    isSelected: !draft.needsServiceChoice && draft.recipeID == recipe.id,
+                    action: { chooseService(recipe.id) }
+                )
+            }
+        }
+    }
+
+    private var accountSection: some View {
+        Section("Account") {
+            if !isAdding {
+                LabeledContent("Service") {
+                    Text(RecipeCatalog.shared.recipe(id: draft.recipeID).displayName)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            TextField("Name", text: $draft.shortLabel)
+            problemHint(.missingShortLabel)
+            Text("Shown under the icon and in notifications, after the service name.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+            if needsWebAddress || isCustomizing {
+                webAddressField
+            }
+        }
+    }
+
+    private var webAddressField: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            TextField("Web address", text: $draft.defaultURLString, prompt: Text("example.com"))
+            problemHint(.invalidStartURL)
+            problemHint(.startURLNotAllowed)
+            Text("The page this account opens on.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private var customizeToggleSection: some View {
+        Section {
+            Button {
+                isCustomizing.toggle()
+            } label: {
+                HStack {
+                    Image(systemName: isCustomizing ? "chevron.down" : "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 12)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Customize")
+                        Text("Web address, icon, how it stays ready, notifications and links")
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(isCustomizing ? "Open" : "Closed")
+        }
+    }
+
+    private var iconSection: some View {
+        Section("Icon") {
+            Picker("Icon", selection: $draft.iconSource) {
+                Text("Service logo").tag(AccountIconSource.serviceIcon)
+                Text("Profile picture").tag(AccountIconSource.profilePicture)
+                Text("Initials").tag(AccountIconSource.monogram)
+                Text("Symbol").tag(AccountIconSource.sfSymbol)
+                Text("Your own image").tag(AccountIconSource.customImage)
+            }
+            .onChange(of: draft.iconSource) { _, source in
+                // Never delete on-disk icons while editing — Save owns cleanup.
+                // Deleting here made profile previews vanish when toggling sources.
+                applyIconSourceChange(source)
+            }
+
+            if let profileHint {
+                Text(profileHint)
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            HStack(spacing: 12) {
+                draftIconPreview
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Preview")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(iconSourceDescription)
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer()
+                Button("Refresh", action: refreshIcon)
+                    .help("Get the picture again")
+            }
+
+            if draft.iconSource == .serviceIcon {
+                TextField("Search logos…", text: $simpleIconsSearch)
+                simpleIconsPickerResults
+                TextField("Logo name", text: $draft.iconSlugText)
+                problemHint(.invalidIconSlug)
+                Text("Pick from the list or type a logo name (for example gmail). Leave blank for the service’s own logo. Logos come from Simple Icons \(SimpleIconsIndex.pinnedMajor).")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .task(id: draft.iconSlugText) {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        guard !Task.isCancelled else { return }
+                        previewTick &+= 1
+                        triggerServiceIconFetch()
+                    }
+            }
+
+            if draft.iconSource == .sfSymbol {
+                LazyVGrid(columns: symbolColumns, spacing: 8) {
+                    ForEach(ServiceIconCatalog.sfSymbolChoices, id: \.self) { symbol in
+                        Button {
+                            draft.iconValue = symbol
+                        } label: {
+                            Image(systemName: symbol)
+                                .font(.system(size: 16))
+                                .frame(width: 34, height: 34)
+                                .background {
+                                    RoundedRectangle(cornerRadius: 8)
+                                        .fill(draft.iconValue == symbol
+                                            ? BrandColor.coral.opacity(0.2)
+                                            : Color.primary.opacity(0.06))
+                                }
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            if draft.iconSource == .customImage {
+                HStack {
+                    Button("Choose Image…", action: chooseImage)
+                    if draft.pendingIconFileURL != nil || draft.iconValue != nil {
+                        Text(draft.pendingIconFileURL?.lastPathComponent ?? "Saved image")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                problemHint(.missingCustomImage)
+                Text("Use your own PNG or JPEG. A copy is kept on this Mac.")
+                    .font(.caption2)
+                    .foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    private var notificationsSection: some View {
+        Section("Notifications and links") {
+            Toggle("Mute notifications", isOn: $draft.isMuted)
+            Text("Badge still updates. No banner or sound while muted.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+
+            Toggle("Open links to other websites in your web browser", isOn: $draft.openExternalLinks)
+            Text("When off, they open inside J-SOCIAL.")
+                .font(.caption2)
+                .foregroundStyle(.tertiary)
+        }
+    }
+
+    private func chooseService(_ recipeID: String) {
+        draft.chooseService(recipeID, existingLabels: existingLabels)
+        applyIconSourceChange(draft.iconSource, isInitial: true)
+    }
+
+    @ViewBuilder
+    private func problemHint(_ problem: AccountDraftProblem) -> some View {
+        if draft.problems.contains(problem) {
+            Label(problem.hint, systemImage: "exclamationmark.circle")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -274,13 +384,13 @@ struct AccountEditorSheet: View {
     private var simpleIconsPickerResults: some View {
         let query = simpleIconsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         if query.isEmpty {
-            Text("Type to search Simple Icons by brand name or slug.")
+            Text("Type a brand name to search the logos.")
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
         } else {
             let matches = SimpleIconsIndex.filter(query: query)
             if matches.isEmpty {
-                Text("No matches for “\(query)”.")
+                Text("No logos match “\(query)”.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             } else {
@@ -307,12 +417,12 @@ struct AccountEditorSheet: View {
                         .background {
                             RoundedRectangle(cornerRadius: 6)
                                 .fill(draft.trimmedIconSlug == entry.slug
-                                    ? Color.accentColor.opacity(0.15)
+                                    ? BrandColor.coral.opacity(0.15)
                                     : Color.clear)
                         }
                     }
                     if matches.count >= SimpleIconsIndex.visibleResultLimit {
-                        Text("Showing first \(SimpleIconsIndex.visibleResultLimit) — refine search for more.")
+                        Text("Showing the first \(SimpleIconsIndex.visibleResultLimit). Type more to narrow it down.")
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                             .padding(.top, 2)
@@ -325,15 +435,15 @@ struct AccountEditorSheet: View {
     private var iconSourceDescription: String {
         switch draft.iconSource {
         case .serviceIcon:
-            "Service icon — Simple Icons CDN slug (editable below). Auto-downloads on save/refresh."
+            "The service’s logo. Downloaded when you save."
         case .profilePicture:
-            "Profile picture — highest practical resolution from the logged-in session."
+            "Your profile picture, taken from the account once you are logged in."
         case .monogram:
-            "Monogram — two letters derived from the short label or service name."
+            "Two letters from the name or the service."
         case .sfSymbol:
-            "SF Symbol — built-in macOS glyph, free for Apple-platform apps."
+            "A symbol built into macOS. Pick one below."
         case .customImage:
-            "Custom image — PNG/JPEG you choose, stored in Application Support."
+            "A picture you choose."
         }
     }
 
@@ -384,9 +494,9 @@ struct AccountEditorSheet: View {
 
     private func updateProfileHint() {
         if hasStoredProfile {
-            profileHint = "Saved profile picture is ready. Refresh to capture a new one from the live page."
+            profileHint = "Saved profile picture is ready. Click Refresh to get a newer one."
         } else {
-            profileHint = "Log in to this service, then come back here. We'll capture your avatar automatically once it's reachable."
+            profileHint = "Log in to this account, then come back here. The picture is picked up automatically."
         }
     }
 
@@ -399,7 +509,7 @@ struct AccountEditorSheet: View {
                 previewTick &+= 1
             }
         case .profilePicture:
-            profileHint = "Capturing profile picture from the live page…"
+            profileHint = "Getting the profile picture from the account…"
             onProfileFetch?()
             Task { @MainActor in
                 await watchProfileCaptureIfNeeded(expectChange: true)

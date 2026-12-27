@@ -25,10 +25,7 @@ extension WebViewPermissionHandler {
         let decision = ExternalLinkPolicy.decision(
             for: url,
             account: account,
-            isNewWindow: true,
-            navigationType: kind,
-            targetsSubframe: false,
-            isUserInitiated: ExternalLinkPolicy.isUserInitiated(navigationAction)
+            navigationType: kind
         )
         switch decision {
         case .openExternally:
@@ -73,9 +70,14 @@ extension WebViewPermissionHandler {
     ) {
         switch type {
         case .camera, .microphone, .cameraAndMicrophone:
-            let allowed = frame.isMainFrame
-                || Self.isSameSite(requestHost: origin.host, documentHost: webView.url?.host)
-            decisionHandler(allowed ? .grant : .deny)
+            decisionHandler(MediaCapturePolicy.decision(
+                recipeAllowsMediaCapture: MediaCapturePolicy.recipeAllowsMediaCapture(
+                    for: accountForWebView?(webView)
+                ),
+                isMainFrame: frame.isMainFrame,
+                requestHost: origin.host,
+                documentHost: webView.url?.host
+            ))
         @unknown default:
             decisionHandler(.prompt)
         }
@@ -97,5 +99,26 @@ extension WebViewPermissionHandler {
                 completionHandler(response == .OK ? panel.urls : nil)
             }
         }
+    }
+}
+
+/// Camera and microphone are granted without asking only for recipes that declare
+/// `allowsMediaCaptureWithoutAsking`, and only to the page itself or its own site. Everything else asks.
+enum MediaCapturePolicy {
+    static func recipeAllowsMediaCapture(for account: Account?, catalog: RecipeCatalog = .shared) -> Bool {
+        guard let account else { return false }
+        return catalog.recipe(id: account.recipeID).allowsMediaCaptureWithoutAsking
+    }
+
+    static func decision(
+        recipeAllowsMediaCapture: Bool,
+        isMainFrame: Bool,
+        requestHost: String,
+        documentHost: String?
+    ) -> WKPermissionDecision {
+        guard recipeAllowsMediaCapture else { return .prompt }
+        let trusted = isMainFrame
+            || WebViewPermissionHandler.isSameSite(requestHost: requestHost, documentHost: documentHost)
+        return trusted ? .grant : .prompt
     }
 }

@@ -14,15 +14,12 @@ extension AccountWebViewManager: WKNavigationDelegate {
         }
 
         let kind = ExternalLinkPolicy.navigationKind(for: navigationAction)
-        let isNewWindow = navigationAction.targetFrame == nil
         let targetsSubframe = navigationAction.targetFrame.map { !$0.isMainFrame } ?? false
         let decision = ExternalLinkPolicy.decision(
             for: url,
             account: account(for: webView),
-            isNewWindow: isNewWindow,
             navigationType: kind,
-            targetsSubframe: targetsSubframe,
-            isUserInitiated: ExternalLinkPolicy.isUserInitiated(navigationAction)
+            targetsSubframe: targetsSubframe
         )
 
         switch decision {
@@ -39,9 +36,6 @@ extension AccountWebViewManager: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
         updateSlotLoadState(for: webView, state: .loading)
-        if webView === self.webView {
-            lastErrorMessage = nil
-        }
     }
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) {
@@ -54,13 +48,17 @@ extension AccountWebViewManager: WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         // Settle parked warms before resuming waitForLoad so nudge runs before freeze callers.
         if let accountID = accountID(for: webView) {
+            if freshReloadAfterRestore.remove(accountID) != nil {
+                webView.reloadFromOrigin()
+                return
+            }
             persistURL(for: accountID)
             // Fallback if didCommit never saw a usable URL (or delay still pending).
             markContentRevealReady(for: accountID)
             cancelContentReveal(for: accountID)
             if !unreadCheckNavigatingAccountIDs.contains(accountID) {
                 Task { @MainActor in
-                    _ = await self.probeLoadedAccount(accountID)
+                    _ = await self.probeLoadedAccount(accountID, followsFreshLoad: true)
                 }
             }
         }
@@ -91,9 +89,6 @@ extension AccountWebViewManager: WKNavigationDelegate {
             if accountID == activeAccountID {
                 isContentRevealReady = false
             }
-        }
-        if webView === self.webView {
-            lastErrorMessage = message
         }
     }
 

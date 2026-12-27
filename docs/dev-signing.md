@@ -21,9 +21,9 @@ If `codesign` still fails, manually: Keychain Access → **J-SOCIAL Dev** → Tr
 ## Standard every day (required)
 
 ```bash
-./scripts/run.sh                 # build.sh ≡ bundle-macos.sh → signed .app → open
+./scripts/run.sh                 # bundle-macos.sh → signed .app → open
 # equivalent:
-./scripts/build.sh && open build/J-SOCIAL.app
+./scripts/bundle-macos.sh && open build/J-SOCIAL.app
 ```
 
 `bundle-macos.sh` always: stable sign → WebCrypto Keychain migrate/delete → `verify-dev-signing.sh` (fails if ad-hoc).

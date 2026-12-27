@@ -8,11 +8,11 @@ struct WebViewPoolStatusView: View {
     var body: some View {
         let warm = session.webManager.warmSlotCount
         let max = session.maxWarmSlots
-        let pins = session.pinnedAccountCount
+        let alwaysWarm = session.pinnedAccountCount
         let cpu = resources.cpuPercent.map { formatCPU($0) } ?? "—"
         let mem = resources.memoryMegabytes.map { formatMemory($0) } ?? "—"
 
-        Text("\(warm)/\(max) loaded · \(pins) pinned · \(cpu) · \(mem)")
+        Text("\(warm)/\(max) loaded · \(alwaysWarm) always warm · \(cpu) · \(mem)")
             .font(.system(size: 10, weight: .medium))
             .monospacedDigit()
             .foregroundStyle(.secondary.opacity(0.55))
@@ -21,7 +21,7 @@ struct WebViewPoolStatusView: View {
             .frame(maxWidth: .infinity)
             .multilineTextAlignment(.center)
             .help(
-                "Warm pool (blue = warm, gray = cold, orange pin = always warm). CPU and memory include this app and WebKit helpers it owns."
+                "Accounts loaded now, out of how many Settings keeps loaded, and how many are always warm. On the icons, a green dot means loaded, a gray dot means asleep, and a flame means always warm. CPU and memory include the web pages J-SOCIAL has open."
             )
             .onAppear { syncResourceSampling() }
             .onChange(of: scenePhase) { _, _ in syncResourceSampling() }

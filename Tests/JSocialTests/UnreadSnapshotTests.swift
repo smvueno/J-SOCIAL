@@ -26,6 +26,12 @@ struct UnreadSnapshotTests {
     }
 
     @Test
+    func acceptsAndIgnoresLegacyDumpKey() {
+        let snap = UnreadSnapshot.parseJSONString(#"{"count":4,"sender":"Bob","dump":"rows=3 | #0 sender=\"Bob\""}"#)
+        #expect(snap == UnreadSnapshot(count: 4, sender: "Bob"))
+    }
+
+    @Test
     func notificationBodyPrefersPreview() {
         let snap = UnreadSnapshot(count: 2, sender: "Alice", preview: "Can we meet?")
         #expect(snap.notificationBody == "Alice: Can we meet?")
@@ -250,7 +256,7 @@ struct RecipeUnreadProbeFallbackTests {
     @Test
     func probeUsesScriptWhenProbeFunctionDefined() async throws {
         let webView = WKWebView()
-        try await Self.loadBlank(webView)
+        try await TestWebPage.loadBlank(webView)
         let probe = RecipeUnreadProbe(
             catalog: RecipeCatalog.make(bundleRecipesDirectory: nil, overlayDirectory: nil),
             scriptLoader: { _ in
@@ -270,7 +276,7 @@ struct RecipeUnreadProbeFallbackTests {
     @Test
     func probeCallsExistingFunctionWithoutReinject() async throws {
         let webView = WKWebView()
-        try await Self.loadBlank(webView)
+        try await TestWebPage.loadBlank(webView)
         try await webView.evaluateJavaScript(
             "window.__jsocialProbeUnread = function(){ return {count: 11, sender: 'Bea'}; }; undefined;"
         )
@@ -296,56 +302,20 @@ struct RecipeUnreadProbeFallbackTests {
     @Test
     func probeFallsBackWhenProbeFunctionMissing() async throws {
         let webView = WKWebView()
-        try await Self.loadBlank(webView)
-        // WhatsApp ships titleRegex ^\((\d+)\) — Gmail no longer does (intentional
-        // null must not fall through to a title scrape).
+        try await TestWebPage.loadBlank(webView)
         try await webView.evaluateJavaScript("document.title = '(3) WhatsApp';")
-        let catalog = RecipeCatalog.make(bundleRecipesDirectory: nil, overlayDirectory: nil)
+        let catalog = try TestSupport.catalogWithSimpleUnreadRecipe()
         let probe = RecipeUnreadProbe(
             catalog: catalog,
             scriptLoader: { _ in "/* no probe function */" }
         )
         let account = Account(
-            recipeID: RecipeID.whatsApp,
+            recipeID: "simple",
             shortLabel: "T",
-            defaultURL: URL(string: "https://web.whatsapp.com/")!,
+            defaultURL: URL(string: "https://example.com/")!,
             catalog: catalog
         )
         let snap = try #require(await probe.probeUnread(account: account, webView: webView))
         #expect(snap.count == 3)
-    }
-
-    private static func loadBlank(_ webView: WKWebView) async throws {
-        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
-            let nav = BlankNav(cont)
-            webView.navigationDelegate = nav
-            objc_setAssociatedObject(webView, &BlankNav.key, nav, .OBJC_ASSOCIATION_RETAIN)
-            webView.loadHTMLString("<html><head></head><body></body></html>", baseURL: nil)
-        }
-    }
-}
-
-@MainActor
-private final class BlankNav: NSObject, WKNavigationDelegate {
-    static var key: UInt8 = 0
-    private var cont: CheckedContinuation<Void, Error>?
-
-    init(_ cont: CheckedContinuation<Void, Error>) {
-        self.cont = cont
-    }
-
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-        cont?.resume()
-        cont = nil
-    }
-
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        cont?.resume(throwing: error)
-        cont = nil
-    }
-
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-        cont?.resume(throwing: error)
-        cont = nil
     }
 }

@@ -20,10 +20,11 @@ struct AppSessionAccountTests {
         let store: AccountStore
         let root: URL
         let fileManager: FileManager
+        let deletedProfiles: AsyncStream<UUID>
         var manager: AccountWebViewManager { session.webManager }
     }
 
-    private func makeFixture(accountCount: Int = 3) throws -> Fixture {
+    private func makeFixture(accountCount: Int = 3, sharedProfileID: UUID? = nil) throws -> Fixture {
         let root = try TestSupport.temporaryDirectory()
         let fileManager = TestSupport.IsolatedAppSupportFileManager(root: root)
         let store = try AccountStore(
@@ -35,15 +36,19 @@ struct AppSessionAccountTests {
             Account(
                 recipeID: RecipeID.custom,
                 shortLabel: "T\(index)",
+                profileID: index < 2 ? sharedProfileID ?? UUID() : UUID(),
                 defaultURL: URL(string: "data:text/html,%3Ch1%3E\(index)%3C/h1%3E")!,
                 sortOrder: index
             )
         }
         try store.replaceAll(accounts)
+        let (deletedProfiles, deleted) = AsyncStream.makeStream(of: UUID.self)
         let manager = AccountWebViewManager(
             accountStore: store,
             profileStore: WebProfileStore(
-                cryptoDelegate: WebsiteDataStoreCryptoDelegate(masterKey: Data(repeating: 7, count: 16))
+                cryptoDelegate: WebsiteDataStoreCryptoDelegate(masterKey: Data(repeating: 7, count: 16)),
+                removeData: { deleted.yield($0) },
+                sleep: { _ in }
             )
         )
         let session = AppSession(
@@ -54,7 +59,13 @@ struct AppSessionAccountTests {
             fileManager: fileManager,
             startsBackgroundWork: false
         )
-        return Fixture(session: session, store: store, root: root, fileManager: fileManager)
+        return Fixture(
+            session: session,
+            store: store,
+            root: root,
+            fileManager: fileManager,
+            deletedProfiles: deletedProfiles
+        )
     }
 
     private func draft(
@@ -90,6 +101,44 @@ struct AppSessionAccountTests {
         let url = root.appendingPathComponent(name)
         try rep.representation(using: .png, properties: [:])!.write(to: url)
         return url
+    }
+
+    /// Resolves on the manager's own `didFinish` signal. Checking `document.readyState`
+    /// is not enough: the initial `about:blank` already reports "complete" while the
+    /// account page is still loading, and that page then replaces anything installed.
+    private func waitForActivePageLoaded(_ manager: AccountWebViewManager) async {
+        while true {
+            switch manager.loadState {
+            case .loaded:
+                return
+            case .failed(let message):
+                Issue.record("Page load failed: \(message)")
+                return
+            default:
+                await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
+                    withObservationTracking { _ = manager.loadState } onChange: { cont.resume() }
+                }
+            }
+        }
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func tooSmallProfilePictureTellsThePageToRetry() async throws {
+        let f = try makeFixture()
+        let id = try #require(f.session.selectedAccountID)
+        let webView = try #require(f.manager.slots[id]?.webView)
+        await waitForActivePageLoaded(f.manager)
+        _ = try await webView.evaluateJavaScript(
+            "window.__rejected = 0; window.__jsocialProfileRejected = function () { window.__rejected++; }; 0"
+        )
+
+        f.session.applyProfilePicture(data: Data(repeating: 1, count: 500), for: id)
+
+        // Scripts on one web view run in the order they were sent, so the rejection
+        // has run by the time this read does.
+        let rejected = try await webView.evaluateJavaScript("window.__rejected") as? Int
+        #expect(rejected == 1)
+        #expect(f.store.account(id: id)?.iconSource != .profilePicture)
     }
 
     @Test
@@ -211,6 +260,54 @@ struct AppSessionAccountTests {
     }
 
     @Test
+    func removeAccountDeletesItsSavedLoginAfterTeardown() async throws {
+        let f = try makeFixture()
+        let account = f.store.orderedAccounts()[0]
+
+        try f.session.removeAccount(id: account.id)
+
+        var deleted = f.deletedProfiles.makeAsyncIterator()
+        #expect(await deleted.next() == account.profileID)
+        #expect(f.manager.isWarm(accountID: account.id) == false)
+    }
+
+    @Test
+    func profileStillUsedByAnotherAccountIsNotDeleted() async throws {
+        let shared = UUID()
+        let f = try makeFixture(sharedProfileID: shared)
+        let ordered = f.store.orderedAccounts()
+        #expect(ordered[0].profileID == shared && ordered[1].profileID == shared)
+
+        try f.session.removeAccount(id: ordered[0].id)
+        try f.session.removeAccount(id: ordered[2].id)
+
+        var deleted = f.deletedProfiles.makeAsyncIterator()
+        #expect(await deleted.next() == ordered[2].profileID)
+    }
+
+    @Test
+    func backgroundCheckInFlightCreatesNothingAfterRemoval() async throws {
+        let f = try makeFixture()
+        let sleeping = f.store.orderedAccounts()[2]
+        #expect(f.manager.isWarm(accountID: sleeping.id) == false)
+
+        let check = Task { await f.manager.performBackgroundCheck(accountID: sleeping.id, purpose: .scheduledWake) }
+        for _ in 0 ..< 100 where f.manager.slots[sleeping.id] == nil {
+            await Task.yield()
+        }
+        #expect(f.manager.slots[sleeping.id] != nil)
+
+        try f.session.removeAccount(id: sleeping.id)
+        let result = await check.value
+
+        #expect(result == nil)
+        #expect(f.manager.slots[sleeping.id] == nil)
+        #expect(f.session.unread.counts[sleeping.id] == nil)
+        var deleted = f.deletedProfiles.makeAsyncIterator()
+        #expect(await deleted.next() == sleeping.profileID)
+    }
+
+    @Test
     func removeNonSelectedAccountKeepsSelection() throws {
         let f = try makeFixture()
         let ordered = f.store.orderedAccounts().map(\.id)
@@ -235,6 +332,22 @@ struct AppSessionAccountTests {
         #expect(f.session.selectedAccountID == nil)
         #expect(f.manager.activeAccountID == nil)
         #expect(f.manager.isWarm(accountID: only) == false)
+    }
+
+    @Test
+    func zeroAccountsStartWithNothingSelectedAndBackgroundWorkIsSafe() async throws {
+        let f = try makeFixture(accountCount: 0)
+
+        #expect(f.session.selectedAccountID == nil)
+        #expect(f.session.selectedAccount == nil)
+        #expect(f.manager.activeAccountID == nil)
+        f.session.refreshAccounts()
+        f.session.resumeBackgroundWork()
+        f.session.pauseBackgroundWork()
+        await f.session.scheduledChecks.tick()
+        await f.session.startupWarm.run()
+        #expect(f.session.unread.globalTotal() == 0)
+        #expect(f.session.pinnedAccountCount == 0)
     }
 
     @Test
@@ -274,5 +387,60 @@ struct AppSessionAccountTests {
         try f.session.removeAccount(id: account.id)
         #expect(FileManager.default.fileExists(atPath: iconURL.path) == false)
         #expect(f.store.accounts.count == 3)
+    }
+
+    @Test
+    func numberKeySelectsThatPositionInTheTopBar() throws {
+        let f = try makeFixture()
+        let ordered = f.store.orderedAccounts().map(\.id)
+
+        f.session.selectAccount(number: 3)
+        #expect(f.session.selectedAccountID == ordered[2])
+
+        f.session.selectAccount(number: 4)
+        #expect(f.session.selectedAccountID == ordered[2])
+    }
+
+    @Test
+    func commandsAreOffWithoutAccounts() throws {
+        let f = try makeFixture(accountCount: 0)
+        #expect(f.session.commandAvailability == AppCommandAvailability(hasSelection: false, pageCanGoBack: false))
+        f.session.reloadSelectedPage()
+        f.session.goToStartPage()
+        #expect(f.session.selectedAccountID == nil)
+        #expect(f.manager.activeAccountID == nil)
+    }
+
+    @Test
+    func newAccountRequestWaitsUntilAWindowTakesIt() throws {
+        let f = try makeFixture()
+        #expect(!f.session.isNewAccountRequested)
+
+        f.session.requestNewAccount()
+        #expect(f.session.isNewAccountRequested)
+        #expect(f.session.takeNewAccountRequest())
+        #expect(!f.session.isNewAccountRequested)
+        #expect(!f.session.takeNewAccountRequest())
+
+        f.session.requestNewAccount()
+        #expect(f.session.takeNewAccountRequest())
+    }
+
+    @Test
+    func closedPageOpensAgainOnReloadOrClick() throws {
+        let f = try makeFixture()
+        let selected = try #require(f.session.selectedAccountID)
+        #expect(f.manager.activeAccountID == selected)
+
+        f.session.closeCurrentPage()
+        #expect(f.manager.activeAccountID == nil)
+        #expect(f.session.selectedAccountID == selected)
+
+        f.session.reloadSelectedPage()
+        #expect(f.manager.activeAccountID == selected)
+
+        f.session.closeCurrentPage()
+        f.session.select(selected)
+        #expect(f.manager.activeAccountID == selected)
     }
 }

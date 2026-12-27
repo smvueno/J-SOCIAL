@@ -1,8 +1,8 @@
 import Foundation
 
 /// Wakes sleeping accounts on a per-account interval (skips already-warm).
-/// Always warm uses a fixed backup when forced out of memory; scheduled uses `checkIntervalSeconds`.
-/// Smart warm is never schedule-rewarmed after idle cool — only user select brings it back.
+/// Always warm uses a fixed backup when forced out of memory; others use `checkIntervalSeconds`.
+/// A cooled Smart warm account is checked like a Scheduled one: load, probe, unload.
 @MainActor
 @Observable
 final class ScheduledCheckCoordinator {
@@ -59,9 +59,10 @@ final class ScheduledCheckCoordinator {
         }
         let current = now()
         for account in accounts {
-            if nextWakeAt[account.id] == nil {
-                nextWakeAt[account.id] = current.addingTimeInterval(TimeInterval(wakeIntervalSeconds(for: account)))
-            }
+            // Never later than one interval from now, so a shortened Check every applies at once.
+            let latest = current.addingTimeInterval(TimeInterval(wakeIntervalSeconds(for: account)))
+            if let next = nextWakeAt[account.id], next <= latest { continue }
+            nextWakeAt[account.id] = latest
         }
     }
 
@@ -83,13 +84,12 @@ final class ScheduledCheckCoordinator {
 
         let sleeping = dueIDs.compactMap { id -> Account? in
             guard let account = accountStore.account(id: id),
-                  !webManager.isWarm(accountID: id),
-                  account.keepAlivePolicy.schedulesBackgroundWakeWhenCold
+                  !webManager.isWarm(accountID: id)
             else { return nil }
             return account
         }
 
-        // Idle-cooled smartWarm (and already-warm) still need their wake clock advanced
+        // Already-warm accounts still need their wake clock advanced
         // or every 15s tick re-lists them as due.
         for id in dueIDs where sleeping.contains(where: { $0.id == id }) == false {
             bumpWake(id)
@@ -103,7 +103,7 @@ final class ScheduledCheckCoordinator {
         isChecking = true
         defer { isChecking = false }
 
-        _ = await webManager.performBackgroundCheck(accountID: account.id)
+        _ = await webManager.performBackgroundCheck(accountID: account.id, purpose: .scheduledWake)
         checkFireCount += 1
         lastCheckedAccountID = account.id
         bumpWake(account.id)

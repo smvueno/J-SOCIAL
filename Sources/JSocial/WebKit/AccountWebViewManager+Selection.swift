@@ -23,8 +23,6 @@ extension AccountWebViewManager {
         }
 
         activeAccountID = accountID
-        lastErrorMessage = nil
-        ephemeralAccountIDs.remove(accountID)
         if var slot = slots[accountID] {
             slot.isEphemeral = false
             slots[accountID] = slot
@@ -33,19 +31,12 @@ extension AccountWebViewManager {
         if let slot = slots[accountID] {
             touchSlot(accountID: accountID)
             if DeadWebViewHeuristics.looksUnusable(url: slot.webView.url) {
-                freezeLastURLAccountIDs.remove(accountID)
                 recoverDeadSlot(accountID: accountID, reason: "blank-on-select")
             } else {
-                // Cancel in-flight leave-to-list before resume. A late list didCommit after
-                // freeze is cleared must not overwrite thread lastURL (quick warm reselect race).
-                slot.webView.stopLoading()
                 unparkSlotWebView(slot.webView)
                 restoreLeaveVisibilityIfNeeded(accountID: accountID)
                 restoreLeaveStayIfNeeded(accountID: accountID)
                 resumeSlot(accountID: accountID)
-                restoreOpenConversationIfNeeded(accountID: accountID)
-                // Clear freeze after restore so it still covers the restore navigation window.
-                freezeLastURLAccountIDs.remove(accountID)
                 syncActiveLoadState()
             }
             enforceCapacity(protecting: accountID)
@@ -57,7 +48,6 @@ extension AccountWebViewManager {
         createAndLoadSlot(for: account, ephemeral: false)
         enforceCapacity(protecting: accountID)
     }
-
 
     /// User Reload: clear recover-storm window and recreate the slot.
     /// After WebContent death, `WKWebView.reload()` is a no-op on a dead shell —
@@ -91,11 +81,10 @@ extension AccountWebViewManager {
         }
 
         activeAccountID = accountID
-        lastErrorMessage = nil
         loadState = .loading
         isContentRevealReady = false
-        ephemeralAccountIDs.remove(accountID)
         removeSlot(accountID: accountID)
+        savedPageHistory[accountID] = nil
 
         guard let freshAccount = accountStore.account(id: accountID) else { return }
         createAndLoadSlot(for: freshAccount, ephemeral: false, ignoreCache: true)
@@ -111,7 +100,6 @@ extension AccountWebViewManager {
         self.activeAccountID = nil
         loadState = .unloaded
         isContentRevealReady = false
-        lastErrorMessage = nil
         if canGoBack { canGoBack = false }
     }
 
@@ -120,10 +108,10 @@ extension AccountWebViewManager {
             activeAccountID = nil
             loadState = .unloaded
             isContentRevealReady = false
-            lastErrorMessage = nil
             rebindNavigationObservations()
         }
         removeSlot(accountID: accountID)
+        savedPageHistory[accountID] = nil
     }
 
     func retry() {
@@ -173,23 +161,11 @@ extension AccountWebViewManager {
     }
 
     func persistURL(for accountID: UUID) {
-        guard !freezeLastURLAccountIDs.contains(accountID) else { return }
         guard !(unreadCheckNavigatingAccountIDs.contains(accountID) && activeAccountID != accountID) else { return }
         guard var account = accountStore.account(id: accountID),
               let slot = slots[accountID],
               let url = Self.bestPersistableURL(for: slot.webView, recipeID: account.recipeID)
         else { return }
-
-        let recipe = RecipeCatalog.shared.recipe(id: account.recipeID)
-        // Always — including when active. Thread lastURL must never be overwritten by a
-        // non-conversation (list) URL (e.g. late leave-to-list commit after warm reselect).
-        if LeaveOpenConversationPolicy.shouldKeepExistingLastURL(
-            proposing: url,
-            existingLastURL: account.lastURL,
-            config: recipe.leaveOpenConversation
-        ) {
-            return
-        }
 
         account.lastURL = url
         try? accountStore.update(account)

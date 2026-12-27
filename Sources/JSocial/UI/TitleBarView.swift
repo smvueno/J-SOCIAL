@@ -49,8 +49,8 @@ struct TitleBarView: View {
                         .frame(width: WindowChromeMetrics.trafficLightLeadingClearance)
                     Spacer(minLength: 0)
                     TitleBarToolbarActions(
-                        canGoBack: session.webManager.canGoBack,
-                        hasSelection: session.selectedAccount != nil,
+                        availability: session.commandAvailability,
+                        canMute: session.selectedAccount != nil,
                         isMuted: session.selectedAccount?.isMuted ?? false,
                         onBack: onBack,
                         onReset: onReset,
@@ -85,8 +85,8 @@ struct TitleBarView: View {
 }
 
 struct TitleBarToolbarActions: View {
-    let canGoBack: Bool
-    let hasSelection: Bool
+    let availability: AppCommandAvailability
+    let canMute: Bool
     let isMuted: Bool
     let onBack: () -> Void
     let onReset: () -> Void
@@ -99,25 +99,25 @@ struct TitleBarToolbarActions: View {
             TitleBarActionButton(
                 systemName: "chevron.backward",
                 help: "Back",
-                isEnabled: canGoBack,
+                isEnabled: availability.canGoBack,
                 action: onBack
             )
             TitleBarActionButton(
                 systemName: "house",
-                help: "Reset to start page",
-                isEnabled: hasSelection,
+                help: "Go to start page",
+                isEnabled: availability.canGoToStartPage,
                 action: onReset
             )
             TitleBarActionButton(
                 systemName: "arrow.clockwise",
-                help: "Reload service",
-                isEnabled: hasSelection,
+                help: "Reload page",
+                isEnabled: availability.canReload,
                 action: onReload
             )
             TitleBarActionButton(
                 systemName: isMuted ? "bell.slash" : "bell",
                 help: isMuted ? "Unmute notifications" : "Mute notifications",
-                isEnabled: hasSelection,
+                isEnabled: canMute,
                 isActive: isMuted,
                 action: onToggleMute
             )
@@ -137,7 +137,7 @@ private struct TitleBarActionButton: View {
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(isActive ? Color.pink : Color.primary)
+                .foregroundStyle(isActive ? BrandColor.orange : Color.primary)
                 .frame(width: 26, height: 26)
                 .contentShape(Rectangle())
         }
